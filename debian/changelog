@@ -1,0 +1,5 @@
+rootline (0.4-0kali1) kali-dev; urgency=medium
+
+  * Initial packaging.
+
+ -- KevinMcalester <206290634+KevinMcalester@users.noreply.github.com>  Thu, 31 Dec 2026 15:00:00 -0600

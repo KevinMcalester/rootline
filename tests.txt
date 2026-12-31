@@ -1,0 +1,97 @@
+3.13.12 (main, Feb  4 2026, 15:06:39) [GCC 15.2.0]
+test_boundary (test_native.Native.test_boundary) ... ok
+test_console (test_native.Native.test_console) ... ok
+test_forged_address_in_name (test_native.Native.test_forged_address_in_name) ... ok
+test_forged_journal (test_native.Native.test_forged_journal) ... ok
+test_html (test_native.Native.test_html) ... ok
+test_journal (test_native.Native.test_journal) ... ok
+test_key_login (test_native.Native.test_key_login) ... ok
+test_launcher_link (test_native.Native.test_launcher_link) ... ok
+test_live_child (test_native.Native.test_live_child) ... ok
+test_missing_zone (test_native.Native.test_missing_zone) ... ok
+test_mixed_text (test_native.Native.test_mixed_text) ... ok
+test_odd_names (test_native.Native.test_odd_names) ... ok
+test_other_host (test_native.Native.test_other_host) ... ok
+test_other_ip (test_native.Native.test_other_ip) ... ok
+test_other_user (test_native.Native.test_other_user) ... ok
+test_pair_ambiguity (test_native.Native.test_pair_ambiguity) ... ok
+test_private_report (test_native.Native.test_private_report) ... ok
+test_quoted_line (test_native.Native.test_quoted_line) ... ok
+test_repeat_summary (test_native.Native.test_repeat_summary) ... ok
+test_security (test_native.Native.test_security) ... ok
+test_split_daemon (test_native.Native.test_split_daemon) ... ok
+test_cli (test_rootline.Tests.test_cli) ... ok
+test_cycle (test_rootline.Tests.test_cycle) ... ok
+test_duplicate (test_rootline.Tests.test_duplicate) ... ok
+test_entity (test_rootline.Tests.test_entity) ... ok
+test_exit (test_rootline.Tests.test_exit) ... ok
+test_host_and_pid (test_rootline.Tests.test_host_and_pid) ... ok
+test_html (test_rootline.Tests.test_html) ... ok
+test_late_parent (test_rootline.Tests.test_late_parent) ... ok
+test_linux (test_rootline.Tests.test_linux) ... ok
+test_missing_start (test_rootline.Tests.test_missing_start) ... ok
+test_truncated (test_rootline.Tests.test_truncated) ... ok
+test_windows (test_rootline.Tests.test_windows) ... ok
+test_cross_process (test_rootline.Triage.test_cross_process) ... ok
+test_inbound (test_rootline.Triage.test_inbound) ... ok
+test_privacy (test_rootline.Triage.test_privacy) ... ok
+test_registry (test_rootline.Triage.test_registry) ... ok
+test_registry_negative (test_rootline.Triage.test_registry_negative) ... ok
+test_repeat (test_rootline.Triage.test_repeat) ... ok
+test_sequence (test_rootline.Triage.test_sequence) ... ok
+test_stale (test_rootline.Triage.test_stale) ... ok
+test_tied (test_rootline.Triage.test_tied) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 0.453s
+
+OK
+
+3.14.10 (main, Oct 26 2026, 15:12:11) [GCC 16.2.0]
+test_boundary (test_native.Native.test_boundary) ... ok
+test_console (test_native.Native.test_console) ... ok
+test_forged_address_in_name (test_native.Native.test_forged_address_in_name) ... ok
+test_forged_journal (test_native.Native.test_forged_journal) ... ok
+test_html (test_native.Native.test_html) ... ok
+test_journal (test_native.Native.test_journal) ... ok
+test_key_login (test_native.Native.test_key_login) ... ok
+test_launcher_link (test_native.Native.test_launcher_link) ... ok
+test_live_child (test_native.Native.test_live_child) ... ok
+test_missing_zone (test_native.Native.test_missing_zone) ... ok
+test_mixed_text (test_native.Native.test_mixed_text) ... ok
+test_odd_names (test_native.Native.test_odd_names) ... ok
+test_other_host (test_native.Native.test_other_host) ... ok
+test_other_ip (test_native.Native.test_other_ip) ... ok
+test_other_user (test_native.Native.test_other_user) ... ok
+test_pair_ambiguity (test_native.Native.test_pair_ambiguity) ... ok
+test_private_report (test_native.Native.test_private_report) ... ok
+test_quoted_line (test_native.Native.test_quoted_line) ... ok
+test_repeat_summary (test_native.Native.test_repeat_summary) ... ok
+test_security (test_native.Native.test_security) ... ok
+test_split_daemon (test_native.Native.test_split_daemon) ... ok
+test_cli (test_rootline.Tests.test_cli) ... ok
+test_cycle (test_rootline.Tests.test_cycle) ... ok
+test_duplicate (test_rootline.Tests.test_duplicate) ... ok
+test_entity (test_rootline.Tests.test_entity) ... ok
+test_exit (test_rootline.Tests.test_exit) ... ok
+test_host_and_pid (test_rootline.Tests.test_host_and_pid) ... ok
+test_html (test_rootline.Tests.test_html) ... ok
+test_late_parent (test_rootline.Tests.test_late_parent) ... ok
+test_linux (test_rootline.Tests.test_linux) ... ok
+test_missing_start (test_rootline.Tests.test_missing_start) ... ok
+test_truncated (test_rootline.Tests.test_truncated) ... ok
+test_windows (test_rootline.Tests.test_windows) ... ok
+test_cross_process (test_rootline.Triage.test_cross_process) ... ok
+test_inbound (test_rootline.Triage.test_inbound) ... ok
+test_privacy (test_rootline.Triage.test_privacy) ... ok
+test_registry (test_rootline.Triage.test_registry) ... ok
+test_registry_negative (test_rootline.Triage.test_registry_negative) ... ok
+test_repeat (test_rootline.Triage.test_repeat) ... ok
+test_sequence (test_rootline.Triage.test_sequence) ... ok
+test_stale (test_rootline.Triage.test_stale) ... ok
+test_tied (test_rootline.Triage.test_tied) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 0.428s
+
+OK

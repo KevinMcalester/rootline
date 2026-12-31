@@ -1,0 +1,4 @@
+{"source": "SSH", "events": 100000, "hits": 20000, "parse_s": 2.4259938749999037, "rules_s": 1.8424711600000592, "peak_KiB": 163720}
+{"source": "SSH", "events": 250000, "hits": 50000, "parse_s": 5.644764032000012, "rules_s": 4.759906296000054, "peak_KiB": 383856}
+{"source": "SSH", "events": 100000, "hits": 20000, "parse_s": 3.380337850999922, "rules_s": 1.7203944020000108, "peak_KiB": 163612}
+{"report_bytes": 27142109, "render_s": 1.4361178779997772, "peak_KiB": 312256}

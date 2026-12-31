@@ -1,0 +1,61 @@
+name: Rootline tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest -v
+      - run: node test_ui.cjs
+      - run: python evaluate.py
+      - run: python rootline.py windows.xml --auto --html smoke.html
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-Help .\Rootline.ps1 -Full
+          .\Rootline.ps1 -Capture .\windows.xml -Report .\wrapper.html
+          if (!(Test-Path .\wrapper.html)) { throw 'No report created' }
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends debhelper dh-python lintian pandoc fakeroot dpkg-dev man-db
+      - name: Rebuild the manual
+        run: |
+          mkdir out
+          pandoc -s -t man MANUAL.md -o out/rootline.1
+          pandoc -s -t html MANUAL.md -o out/MANUAL.html
+      - name: Build from source
+        run: |
+          mkdir build
+          git archive --prefix=rootline-0.4/ HEAD ':!debian' | gzip -n > build/rootline_0.4.orig.tar.gz
+          git archive --prefix=rootline-0.4/ HEAD | tar x -C build
+          cd build/rootline-0.4
+          dpkg-buildpackage -us -uc
+          lintian --info --display-info ../rootline_*.changes || true
+          cp ../*.deb ../../out/
+      - name: Install, use and remove it
+        run: |
+          sudo apt-get install -y ./out/*.deb
+          cd "$(mktemp -d)"
+          rootline --version
+          rootline /usr/share/rootline/windows.xml --auto --html r.html
+          test -s r.html && test "$(stat -c %a r.html)" = 600
+          printf 'demo\nleads\nuse 1\ntree\nexit\n' | rootline --console
+          rootline --live $$
+          man -w rootline
+          sudo apt-get remove -y rootline
+          test ! -e /usr/bin/rootline && test ! -e /usr/share/rootline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: out/

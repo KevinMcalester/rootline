@@ -1,0 +1,9 @@
+rootline usr/share/rootline
+rootline.py usr/share/rootline
+native.py usr/share/rootline
+investigate.py usr/share/rootline
+console.py usr/share/rootline
+ui usr/share/rootline
+MANUAL.md usr/share/rootline
+windows.xml usr/share/rootline
+ssh-example.log usr/share/rootline

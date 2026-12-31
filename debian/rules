@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+%:
+	dh $@ --with python3
+
+override_dh_auto_test:
+	python3 -B -m unittest
+
+override_dh_python3:
+	dh_python3 /usr/share/rootline

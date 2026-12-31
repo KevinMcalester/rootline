@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="Rootline" />
+  <title>Rootline 0.3 • Operator manual</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Rootline 0.3 • Operator manual</h1>
+<p class="author">Rootline</p>
+<p class="date">December 2026</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#name" id="toc-name">NAME</a></li>
+<li><a href="#synopsis" id="toc-synopsis">SYNOPSIS</a></li>
+<li><a href="#quick-start" id="toc-quick-start">QUICK START</a></li>
+<li><a href="#first-investigation" id="toc-first-investigation">FIRST
+INVESTIGATION</a></li>
+<li><a href="#console-commands" id="toc-console-commands">CONSOLE
+COMMANDS</a></li>
+<li><a href="#options" id="toc-options">OPTIONS</a></li>
+<li><a href="#windows-evidence" id="toc-windows-evidence">WINDOWS
+EVIDENCE</a></li>
+<li><a href="#linux-evidence" id="toc-linux-evidence">LINUX
+EVIDENCE</a></li>
+<li><a href="#report-controls" id="toc-report-controls">REPORT
+CONTROLS</a></li>
+<li><a href="#correlation-and-rules"
+id="toc-correlation-and-rules">CORRELATION AND RULES</a></li>
+<li><a href="#interoperability"
+id="toc-interoperability">INTEROPERABILITY</a></li>
+<li><a href="#exit-status-and-troubleshooting"
+id="toc-exit-status-and-troubleshooting">EXIT STATUS AND
+TROUBLESHOOTING</a></li>
+<li><a href="#verification" id="toc-verification">VERIFICATION</a></li>
+</ul>
+</nav>
+<h1 id="name">NAME</h1>
+<p>rootline — review endpoint activity and trace recorded process
+ancestry</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<pre><code>python3 rootline.py [CAPTURE] --console [--year YYYY --offset=±HHMM]
+python3 rootline.py CAPTURE [--auto | --event N] [--html NEWFILE]
+                    [--commands] [--json] [--year YYYY --offset=±HHMM]
+python3 rootline.py --live PID [--html NEWFILE] [--json]
+python3 rootline.py --help
+python3 rootline.py --manual</code></pre>
+<p>On Windows use <strong>py -3</strong> in place of
+<strong>python3</strong>. Keep the ui directory with the Python files.
+Python 3.11 or newer is required. Check with py -3 -V or python3 -V. No
+administrator rights are needed to read the supplied examples.</p>
+<h1 id="quick-start">QUICK START</h1>
+<p>Extract everything before running a launcher. Start in the directory
+that contains rootline.py, windows.xml and the ui folder. In PowerShell,
+confirm with Get-ChildItem. If you cannot find the file, locate it
+with</p>
+<pre><code>Get-ChildItem &quot;$HOME\Downloads&quot; -Filter rootline.py -Recurse</code></pre>
+<p>A fresh download in the standard Windows Downloads folder can be
+unpacked with</p>
+<pre><code>$dest = Join-Path $HOME &#39;Downloads\Rootline-0.3&#39;
+Expand-Archive &quot;$HOME\Downloads\Rootline-0.3.zip&quot; -DestinationPath $dest
+Set-Location $dest
+py -3 rootline.py --console</code></pre>
+<p>If already extracted, use Set-Location with the existing folder.
+Double-click Rootline.cmd to start in the program directory. Demo.cmd
+creates and opens an example report. PowerShell users can also read
+Get-Help ..ps1 -Full. If local policy blocks .ps1 files, use Python
+directly.</p>
+<p>On Linux from your download directory</p>
+<pre><code>unzip Rootline-0.3.zip -d Rootline-0.3
+cd Rootline-0.3
+python3 rootline.py --console</code></pre>
+<p>Use sh ./rootline instead of python3 rootline.py if desired. To open
+this manual use man -l ./rootline.1, python3 rootline.py –manual or
+MANUAL.html.</p>
+<h1 id="first-investigation">FIRST INVESTIGATION</h1>
+<p>At the rootline prompt type the following commands individually.</p>
+<pre><code>demo
+status
+leads
+use 1
+tree
+activity
+search 192.0.2.45
+focus 4
+report investigation.html
+exit</code></pre>
+<p>Expect five supported events and one lead. In the fictional capture
+explorer.exe started sync.exe, which started fetch.exe. Event 4 records
+an outbound connection to 192.0.2.45 and event 5 records a write one
+second later. Both reference fetch.exe. No bytes, payload or file hash
+link the two. A legitimate updater could produce the same evidence.
+Review the file hash and proxy logs before deciding whether the download
+was unauthorized.</p>
+<p>For a second example use open ssh-example.log, leads, use 1, activity
+and report login.html. It shows three failures and a successful login.
+Check whether the account owner recognized the source. No credentials
+are tried.</p>
+<h1 id="console-commands">CONSOLE COMMANDS</h1>
+<dl>
+<dt><strong>help</strong> or <strong>help COMMAND</strong></dt>
+<dd>
+List commands or describe one. Command names complete with Tab on
+systems where Python cmd has readline support. The prompt displays the
+focus number. Use plain paths with spaces or enclose them in quotes. No
+shell expansion other than a leading home-directory tilde. No command
+history is saved by Rootline to disk.
+</dd>
+<dt><strong>demo</strong> / <strong>open PATH</strong></dt>
+<dd>
+Load the bundled Windows example or a single local evidence file.
+Successful loads replace the current case. A failed load preserves the
+previous case. Verify status before exporting. Start with –year and
+–offset for classic SSH logs. Use absolute paths when the working
+directory is uncertain.
+</dd>
+<dt><strong>live PID</strong></dt>
+<dd>
+Load a snapshot of one visible Linux process and its current parents.
+Does not record arguments, inspect sockets or monitor future activity.
+</dd>
+<dt><strong>status</strong> / <strong>clear</strong></dt>
+<dd>
+Show the source name, SHA-256, counts and selection, or release the
+loaded case from the session. Clear does not delete reports or terminal
+scrollback.
+</dd>
+<dt><strong>events</strong> / <strong>search TEXT</strong> /
+<strong>more</strong></dt>
+<dd>
+List source events, search summary fields and identity without regard to
+case, or show the next 15 rows. Searches use literal substrings. Raw
+commands are omitted. More acts on the most recent events, activity or
+search list.
+</dd>
+<dt><strong>leads [PAGE]</strong></dt>
+<dd>
+Show ten leads per page. The first column is a lead number. Bracketed
+numbers identify source events, displayed up to eight per lead.
+</dd>
+<dt><strong>use NUMBER</strong></dt>
+<dd>
+Explain one lead and select its primary event. Use 1 selects lead one.
+The host and process association comes from the selected record.
+</dd>
+<dt><strong>focus NUMBER</strong> / <strong>focus #NUMBER</strong></dt>
+<dd>
+Select an event directly. Focus 1 selects source event one, independent
+of lead order. Source numbers include ignored records. They differ from
+a Windows EventID, EventRecordID and PID.
+</dd>
+<dt><strong>tree</strong> / <strong>activity</strong></dt>
+<dd>
+Show the recorded parent chain or the full observed lifetime of the
+selected process and its linked descendants. An authentication event
+shows its matching sequence if available. A standalone 4688 has no
+trusted process ancestry.
+</dd>
+<dt><strong>report PATH</strong></dt>
+<dd>
+Create a new self-contained HTML report. Use a fresh filename in a
+writable, private directory. All supported records are embedded, even
+when a focus is selected. Console reports omit command lines.
+</dd>
+<dt><strong>quit</strong> / <strong>exit</strong></dt>
+<dd>
+Close the session. There is no shell escape or remote command facility.
+</dd>
+</dl>
+<h1 id="options">OPTIONS</h1>
+<dl>
+<dt><strong>–console</strong></dt>
+<dd>
+Interactive session. Accepts an optional initial file, year and offset.
+Running without arguments on an interactive terminal also starts the
+console.
+</dd>
+<dt><strong>–auto</strong></dt>
+<dd>
+Select the first lead in rule order RL04, RL02, RL01, RL03, then source
+order. This is a review order, not a probability or severity score.
+Select the success for RL04 and first evidence otherwise. Without a
+match show the inventory. Without either selector always list the
+inventory.
+</dd>
+<dt><strong>–event N</strong></dt>
+<dd>
+Focus a 1-based source ordinal. Cannot be combined with –auto.
+</dd>
+<dt><strong>–html PATH</strong></dt>
+<dd>
+Write a new interactive report. Fails if the path exists. Long terminal
+previews are shortened when HTML is requested. JSON remains complete for
+the selected scope.
+</dd>
+<dt><strong>–commands</strong></dt>
+<dd>
+Include available command lines in text and HTML plus parent commands
+and registry details in HTML. These can contain secrets. Avoid sharing.
+</dd>
+<dt><strong>–json</strong></dt>
+<dd>
+Write JSON to stdout. Findings cover the capture. Inventory contains all
+supported rows unless focused, when lineage and activity replace
+inventory. Raw parsed event fields may include secrets regardless of
+–commands. The banner goes to stderr. JSON is an output format, not a
+case import.
+</dd>
+<dt><strong>–year YYYY –offset=±HHMM</strong></dt>
+<dd>
+Assign a known year and fixed numeric UTC offset to English month-name
+OpenSSH syslog records. Use –offset=-0600 for a negative offset. Split
+captures spanning a year boundary or a daylight saving transition.
+Prefer timezone-aware input. Month names require a compatible system
+locale.
+</dd>
+<dt><strong>–live PID</strong></dt>
+<dd>
+Linux only. Read /proc for a currently visible process and its parent
+chain. Time is estimated from boot time and kernel ticks. Identity uses
+boot ID, PID and start ticks. A changed process can cause a retry error.
+Reparenting can hide original launchers. A snapshot digest covers
+normalized records.
+</dd>
+<dt><strong>-h</strong>, <strong>–help</strong>,
+<strong>–manual</strong></dt>
+<dd>
+Show usage or the full guide.
+</dd>
+</dl>
+<h1 id="windows-evidence">WINDOWS EVIDENCE</h1>
+<p>Analyze a trusted local EVTX on Windows with Windows PowerShell and
+Get-WinEvent. Copy an archive into a private local evidence directory
+first.</p>
+<pre><code>py -3 rootline.py .\Security.evtx --auto --html security-review.html</code></pre>
+<p>For cross-platform analysis, export a bounded Sysmon window from a
+machine where logging is already enabled and you have read
+permission.</p>
+<pre><code>Get-WinEvent -LogName &#39;Microsoft-Windows-Sysmon/Operational&#39; -MaxEvents 5000 |
+  ForEach-Object { $_.ToXml() } |
+  Out-File -Encoding utf8 -NoClobber capture.xml
+py -3 rootline.py capture.xml --auto --html review.html
+Start-Process .\review.html</code></pre>
+<p>For Security authentication events use the same export pipeline
+with</p>
+<pre><code>Get-WinEvent -FilterHashtable @{LogName=&#39;Security&#39;; Id=4624,4625,4688} -MaxEvents 5000 |
+  ForEach-Object { $_.ToXml() } |
+  Out-File -Encoding utf8 -NoClobber security.xml</code></pre>
+<p>Source order follows the export, which may be newest first. Timelines
+are sorted in UTC. EVTX conversion requests oldest first. Compare by
+record ID, host and time, not just the ordinal. Binary EVTX conversion
+is Windows-only. XML accepts UTF-8 or BOM-marked UTF-16, concatenated
+Event elements, an Events wrapper, or Linux Sysmon XML with syslog
+prefixes. Comments, DTDs, CDATA, escaped XML, truncated events and
+arbitrary XML namespaces with prefixed Event tags are outside the
+supported format. Use trusted exports.</p>
+<h1 id="linux-evidence">LINUX EVIDENCE</h1>
+<pre><code>python3 rootline.py --live $$ --html shell.html
+python3 rootline.py linux.log --auto --html linux-review.html
+python3 rootline.py ssh-example.log --auto --json &gt; login.json</code></pre>
+<p>Collect existing SSH service logs without changing service
+configuration. Choose your system’s unit and a new destination. Access
+depends on journal permissions. Journal JSON must contain one object per
+line.</p>
+<pre><code>(umask 077; set -C; journalctl -u ssh.service -u sshd.service \
+  --since yesterday --no-pager -o json &gt; sessions.jsonl)
+python3 rootline.py sessions.jsonl --auto --html sessions.html</code></pre>
+<p>For a known single-year classic syslog capture, supply its actual
+offset.</p>
+<pre><code>python3 rootline.py auth.log --year 2026 --offset=-0600 --console</code></pre>
+<p>The parser recognizes sshd and sshd-session password, publickey and
+common keyboard-interactive success/failure messages. Compressed repeat
+summaries, PAM-only lines and unrelated messages are skipped. Sysmon XML
+and SSH are separate input modes. Do not concatenate different
+formats.</p>
+<h1 id="report-controls">REPORT CONTROLS</h1>
+<p>Open the HTML locally in a modern browser with JavaScript enabled.
+Use the arrows to review capture-wide leads. Select evidence numbers to
+expand records. The ancestry panel stays on the initial focus. To change
+the tree, choose a new focus in the console and export a new report.
+Search #4 for an exact event, or filter by text, activity, selected
+lead, event type or marked rows. Each page shows at most 25 records.
+Reset restores the full timeline. Expand a row to mark it. Save marked
+rows downloads a JSON subset with the source digest. Marks are
+temporary. Printing covers only the current view. The complete HTML
+still contains all supported events and potentially sensitive
+identifiers.</p>
+<h1 id="correlation-and-rules">CORRELATION AND RULES</h1>
+<p>Sysmon IDs 1, 3, 5, 11–14, 22, 23 and 26 are supported. The engine
+links processes by host and process GUID, checks recorded creation and
+exit times, and stops on duplicate starts, missing parents, impossible
+order or cycles. Treat GUIDs and hostnames as untrusted evidence. No
+clock correction or cross-host attribution is performed. A parent link
+alone cannot prove intent. Windows Security 4688 is a separate audit
+record. A possible duplicate RL03 observation requires one isolated
+Sysmon and Security pair sharing hostname, numeric PID, case-folded
+image path and timestamps within one second. Both source numbers
+survive. This pairing never creates a parent edge.</p>
+<dl>
+<dt><strong>RL01</strong></dt>
+<dd>
+The same Sysmon process initiates a connection and writes a named file
+more than zero and at most 60 seconds later. Requires a unique start and
+matching image. Uses the most recent qualifying connection. Normal
+downloads match. Slow transfers, missing telemetry and separate writers
+can be missed.
+</dd>
+<dt><strong>RL02</strong></dt>
+<dd>
+Sysmon 13 sets a named value directly under CurrentVersion Run or
+RunOnce. Verify the full registry path and program signature. Policy
+entries and other persistence mechanisms are outside this rule.
+</dd>
+<dt><strong>RL03</strong></dt>
+<dd>
+A certutil.exe process references a PFX or P12 argument. Legitimate
+imports match. A file extension cannot prove key theft. Renamed tools
+can be missed.
+</dd>
+<dt><strong>RL04</strong></dt>
+<dd>
+Three or more strictly earlier failures within five minutes before an
+accepted login with matching host, source IP, channel, domain, username
+and logon type. Supports SSH and Windows 4625/4624 types 3 and 10.
+Loopback and unspecified source addresses are excluded. Success resets
+the sequence. Shared IPs and mistyped passwords can match. Replayed
+duplicate log lines can inflate counts. No successful login does not
+mean there was no attack.
+</dd>
+</dl>
+<h1 id="interoperability">INTEROPERABILITY</h1>
+<p>Keep the original evidence. Use a Velociraptor collection or a
+Windows export to obtain a supported EVTX or XML file. Compare a
+Hayabusa or Chainsaw lead by host, timestamp, provider and record ID
+against the same source. Use Timesketch for broader case timelines.
+Rootline does not execute Sigma or import those tools’ proprietary
+results. For the user’s whoseclock and backtrail workflows, confirm
+clock differences separately before interpreting cross-host order.
+Rootline preserves original source positions and makes no automatic
+corrections.</p>
+<h1 id="exit-status-and-troubleshooting">EXIT STATUS AND
+TROUBLESHOOTING</h1>
+<p>Batch mode returns 0 on success, including zero matches. Expected
+argument, file and parsing failures return 2. The interactive console
+handles recoverable errors and continues. A missing Python launcher,
+unavailable PowerShell or interrupted process can produce other
+codes.</p>
+<p>If Python cannot open rootline.py, change to the extracted directory.
+If there are no supported events, check provider, event types, encoding,
+full XML and journal fields. If no parent appears, check process
+creation coverage before and during the capture. If a report exists,
+choose another filename. For a blank HTML preview, save and open the
+file locally or read terminal output. Large files are processed in
+memory. Split by time with overlap and keep the parent process starts
+when possible. Never treat a partial window as complete.</p>
+<h1 id="verification">VERIFICATION</h1>
+<pre><code>python3 -m unittest -v
+python3 evaluate.py
+python3 benchmark.py 100000 --report
+node test_ui.cjs</code></pre>
+<p>Benchmarking uses Linux resource accounting. Node is optional for
+developer tests. From an already connected SSH workstation, py -3
+check_lab.py lab-host runs the bundled suite in a temporary folder on a
+known Linux SSH host. Supply other trusted aliases as separate
+arguments. Requires Python 3.11+, trusted host keys and working
+noninteractive authentication. It transfers the test code, examples and
+UI assets. The live test starts a short-lived Python child and checks
+its current parent. No machine logs are uploaded. No credentials are
+included. Do not put passwords on the command line.</p>
+</body>
+</html>

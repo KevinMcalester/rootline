@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: rootline
+Source: https://github.com/KevinMcalester/rootline
+
+Files: *
+Copyright: 2026 KevinMcalester
+License: undecided
+ The author has not chosen a license yet. All rights are reserved until then.
+ Kali and Debian cannot accept the package before a free license is named here.

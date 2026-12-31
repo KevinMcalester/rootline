@@ -1,0 +1,103 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('data').textContent);
+const events=data.rows.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:a[0]-b[0]);
+const index=new Map(events.map(e=>[e[0],e])), marks=new Set(), branch=new Set(data.branch);
+const seed=index.get(data.focus), live=events[0][6]==='procfs';
+const hits=data.findings, size=25;
+let pos=Math.max(0,hits.findIndex(h=>h.evidence.includes(data.focus))), page=0, filtered=[];
+function node(tag,text,cls=''){
+ const el=document.createElement(tag);
+ el.textContent=String(text).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,'?');
+ el.className=cls; return el;
+}
+function put(id,text){$(id).replaceChildren(node('span',text))}
+function button(label,fn){const b=node('button',label); b.onclick=fn;return b}
+function utc(t){return t.replace('T',' ').replace('+00:00','')}
+function jump(n){
+ reset(); page=Math.floor(filtered.findIndex(e=>e[0]===n)/size); render();
+ const row=$('row'+n); row.open=true;row.scrollIntoView({block:'center'});row.querySelector('summary').focus();
+}
+function lead(){
+ const h=hits[pos], dest=$('lead');
+ dest.replaceChildren();
+ put('position',hits.length?(pos+1)+' / '+hits.length:'0');
+ $('back').disabled=!pos; $('next').disabled=pos+1>=hits.length;
+ if(!h){
+  dest.append(node('h3',live?'Current process snapshot':'No matching sequence'),
+   node('p',live?'Only currently visible parents were collected. Exited processes and earlier file or network activity are unavailable.':'The four checks did not match. Verify that the necessary event types were collected before drawing conclusions.'));
+  return;
+ }
+ const first=index.get(h.evidence[0]);
+ dest.append(node('div',h.rule+'   /   '+first[2]+'   /   '+first[4],'label'),node('h3',h.title),node('p',h.reason),node('b','Next check'),node('p',h.check));
+ const links=node('div','','links');
+ for(const n of h.evidence.slice(0,8))links.append(button('#'+n,()=>jump(n)));
+ links.append(button('Show all '+h.evidence.length+' records',()=>{reset();$('scope').value='lead';filter()}));
+ dest.append(links);
+ if($('scope').value==='lead')filter();
+}
+function matches(e,query){
+ if(!query)return true;
+ if(/^#\d+$/.test(query))return e[0]===Number(query.slice(1));
+ return [e[1],e[2],e[3],e[4],...Object.values(e[5]),...e.slice(6)].join(' ').toLowerCase().includes(query);
+}
+function filter(){
+ const scope=$('scope').value, kind=$('kind').value,q=$('search').value.trim().toLowerCase();
+ const set=scope==='lead'?new Set(hits[pos]?.evidence||[]):scope==='marks'?marks:scope==='branch'?branch:null;
+ filtered=events.filter(e=>(!set||set.has(e[0]))&&(!kind||kind===e[3])&&matches(e,q));
+ page=0;render();
+}
+function reset(){ $('scope').value='all';$('kind').value='';$('search').value='';filter() }
+function render(){
+ const list=$('rows');list.replaceChildren();
+ put('count',filtered.length.toLocaleString()+' records · '+marks.size+' marked');
+ $('save').disabled=marks.size===0;
+ for(const e of filtered.slice(page*size,(page+1)*size)){
+  const [n,t,host,kind,name,f,id,record,guid,parent]=e;
+  const row=node('details','',n===data.focus?'focus':'');row.id='row'+n;
+  const s=node('summary',''), text=[f.sourceip,f.destinationip,f.destinationport,f.targetfilename,f.targetobject,f.queryname,f.user].filter(Boolean).join(' · ');
+  s.append(node('b',(marks.has(n)?'★ ':'')+'#'+n),node('time',utc(t).slice(0,19)),node('strong',name),node('span',live?'Observed':kind,'pill'),node('span',text||host,'target'));
+  const dl=node('dl','');
+  const info={host,UTC:utc(t),type:id,record,...f,identity:guid,parent};
+  for(const [k,v] of Object.entries(info))if(v)dl.append(node('dt',k),node('dd',v));
+  const mark=button(marks.has(n)?'Unmark record':'Mark record',()=>{
+   if(marks.has(n))marks.delete(n);else marks.add(n);
+   if($('scope').value==='marks')filter();else{render();$('row'+n).open=true}
+  });
+  row.append(s,dl,mark);list.append(row);
+ }
+ if(!filtered.length)list.append(node('p','No records in this view. Reset the filters to see the entire capture.'));
+ put('page',filtered.length?'Page '+(page+1)+' of '+Math.ceil(filtered.length/size):'0 records');
+ $('prevPage').disabled=page===0;$('nextPage').disabled=(page+1)*size>=filtered.length;
+}
+put('file',data.source+'  /  '+(live?'LIVE SNAPSHOT':'OFFLINE CAPTURE'));
+put('title',seed?seed[4]:'Capture review');
+put('summary',seed?seed[2]+'  ·  Focus #'+seed[0]+'  ·  '+utc(seed[1])+' UTC':utc(events[0][1])+' — '+utc(events.at(-1)[1])+' UTC');
+for(const [v,k] of [[events.length,'Records'],[hits.length,'Leads'],[data.ignored,'Skipped']]){
+ const el=node('div','');el.append(node('strong',v.toLocaleString()),node('small',k));$('stats').append(el);
+}
+if(live)put('pathTitle','Current parent chain');
+if(!data.path.length)put('pathTitle',seed?'Focus evidence':'Capture coverage');
+for(const n of data.path.length?data.path:seed?[seed[0]]:[]){
+ const e=index.get(n);const b=button('#'+n+'   '+e[4],()=>jump(n));b.append(node('small',e[5].processid?'PID '+e[5].processid:e[3]));$('path').append(b);
+}
+const kinds=new Map();
+for(const e of events)kinds.set(e[3],(kinds.get(e[3])||0)+1);
+for(const [k,n] of kinds){
+ const opt=node('option',k+' · '+n);opt.value=k;$('kind').append(opt);
+ if(!seed)$('path').append(button(k+'  ·  '+n,()=>{reset();$('kind').value=k;filter()}));
+}
+put('limit',live?'Current parent links may reflect reparenting. Start times are approximate.':seed?data.boundary+'. '+(data.excluded.length?'Excluded links: '+data.excluded.map(n=>'#'+n).join(', ')+'. ':'')+'Initial access remains unproven.':'Select a category to filter the timeline.');
+put('digest','SHA-256  '+data.sha256);
+put('note',(data.sensitive?'Sensitive command fields included.':'Command lines omitted.')+' Leads cover the entire capture. The ancestry panel stays on the original focus.');
+$('back').onclick=()=>{pos--;lead()};$('next').onclick=()=>{pos++;lead()};
+$('prevPage').onclick=()=>{page--;render()};$('nextPage').onclick=()=>{page++;render()};
+$('reset').onclick=reset;$('print').onclick=()=>window.print();
+$('scope').onchange=$('kind').onchange=filter;
+let timer;$('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(filter,150)};
+$('save').onclick=()=>{
+ const rows=events.filter(e=>marks.has(e[0])).map(([number,time,host,type,image,fields,id,record,identity,parent])=>({number,time,host,type,image,fields,id,record,identity,parent}));
+ const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify({source:data.source,sha256:data.sha256,rows},null,2)],{type:'application/json'}));
+ link.download='Rootline-marked.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+lead();filter();
