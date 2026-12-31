@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends debhelper dh-python lintian pandoc fakeroot dpkg-dev man-db
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential debhelper dh-python lintian pandoc fakeroot dpkg-dev man-db
       - name: Rebuild the manual
         run: |
           mkdir out
@@ -56,6 +56,7 @@ jobs:
           sudo apt-get remove -y rootline
           test ! -e /usr/bin/rootline && test ! -e /usr/share/rootline
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: package
           path: out/
