@@ -171,7 +171,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">ROOTLINE(1) Rootline 0.4 | Endpoint investigation</h1>
+<h1 class="title">ROOTLINE(1) Rootline 0.5 | Endpoint investigation</h1>
 <p class="author">Rootline</p>
 <p class="date">December 2026</p>
 </header>
@@ -179,12 +179,14 @@
 <p>rootline — review endpoint activity and trace recorded process
 ancestry</p>
 <h1 id="synopsis">SYNOPSIS</h1>
-<pre><code>python3 rootline.py [CAPTURE] --console [--year YYYY --offset=±HHMM]
-python3 rootline.py CAPTURE [--auto | --event N] [--html NEWFILE]
-                    [--commands] [--json] [--year YYYY --offset=±HHMM]
+<pre><code>python3 rootline.py [CAPTURE ...] --console [--sigma PATH]
+python3 rootline.py CAPTURE [CAPTURE ...] [--auto | --event N | --events]
+                    [--html NEWFILE] [--level low|medium|high]
+                    [--sigma PATH] [--commands] [--json]
+                    [--year YYYY --offset=±HHMM]
 python3 rootline.py --live PID [--html NEWFILE] [--json]
 python3 rootline.py --help | --version
-python3 rootline.py --manual</code></pre>
+python3 rootline.py --manual | --checks</code></pre>
 <p>On Windows use <strong>py -3</strong> in place of
 <strong>python3</strong>. Keep the ui directory with the Python files.
 Python 3.11 or newer is required. Check with py -3 -V or python3 -V. No
@@ -218,7 +220,7 @@ To open this manual use man -l ./rootline.1, python3 rootline.py
 <p>At the rootline prompt type the following commands individually.</p>
 <pre><code>demo
 status
-leads
+stories
 use 1
 tree
 activity
@@ -249,7 +251,7 @@ history is saved by Rootline to disk.
 </dd>
 <dt><strong>demo</strong> / <strong>open PATH</strong></dt>
 <dd>
-Load the bundled Windows example or a single local evidence file.
+Load the bundled Windows example, a local evidence file or a folder.
 Successful loads replace the current case. A failed load preserves the
 previous case. Verify status before exporting. Start with --year and
 --offset for classic SSH logs. Use absolute paths when the working
@@ -273,6 +275,12 @@ List source events, search summary fields and identity without regard to
 case, or show the next 15 rows. Searches use literal substrings. Raw
 commands are omitted. More acts on the most recent events, activity or
 search list.
+</dd>
+<dt><strong>stories</strong></dt>
+<dd>
+Show leads grouped by what belongs together, strongest first. Leads
+share a story when they come from the same process tree or the same
+Linux login.
 </dd>
 <dt><strong>leads [PAGE]</strong></dt>
 <dd>
@@ -316,13 +324,37 @@ Interactive session. Accepts an optional initial file, year and offset.
 Running without arguments on an interactive terminal also starts the
 console.
 </dd>
+<dt><strong>CAPTURE ...</strong></dt>
+<dd>
+One or more files, or a folder. A folder is searched for .evtx, .xml,
+.log, .json and .jsonl files, including numbered old logs. Source
+numbers continue from file to file. Files that hold nothing usable are
+named and passed over. Without a selector the stories are shown.
+</dd>
 <dt><strong>--auto</strong></dt>
 <dd>
-Select the first lead in rule order RL04, RL02, RL01, RL03, then source
-order. This is a review order, not a probability or severity score.
-Select the success for RL04 and first evidence otherwise. Without a
-match show the inventory. Without either selector always list the
-inventory.
+Follow the strongest lead. For RL04 the successful login is selected,
+and the first record otherwise.
+</dd>
+<dt><strong>--events</strong></dt>
+<dd>
+List every supported record instead of the stories.
+</dd>
+<dt><strong>--level low|medium|high</strong></dt>
+<dd>
+Hide leads below this level. The level says how rarely the thing happens
+in ordinary use. It is not a probability.
+</dd>
+<dt><strong>--sigma PATH</strong></dt>
+<dd>
+Also run Sigma rules from a file or folder. Needs PyYAML. Rules for
+sources Rootline does not read, or with parts it does not support, are
+skipped and counted. Sigma rules are written by others and have their
+own license.
+</dd>
+<dt><strong>--checks</strong></dt>
+<dd>
+List the built-in checks.
 </dd>
 <dt><strong>--event N</strong></dt>
 <dd>
@@ -332,8 +364,9 @@ Focus a 1-based source ordinal. Cannot be combined with --auto.
 <dd>
 Write a new interactive report. Fails if the path exists. On Linux only
 the current user can read the new file. Long terminal previews are
-shortened when HTML is requested. JSON remains complete for the selected
-scope.
+shortened when HTML is requested. Above 20,000 records the page holds
+the leads and what surrounds them, and says so. JSON remains complete
+for the selected scope.
 </dd>
 <dt><strong>--commands</strong></dt>
 <dd>
@@ -371,13 +404,22 @@ Show usage, the version or the full guide.
 </dd>
 </dl>
 <h1 id="windows-evidence">WINDOWS EVIDENCE</h1>
-<p>Analyze a trusted local EVTX on Windows with Windows PowerShell and
-Get-WinEvent. Copy an archive into a private local evidence directory
-first.</p>
-<pre><code>py -3 rootline.py .\Security.evtx --auto --html security-review.html</code></pre>
-<p>For cross-platform analysis, export a bounded Sysmon window from a
-machine where logging is already enabled and you have read
-permission.</p>
+<p>Copy the logs from C:into a private folder, or save them from Event
+Viewer. Rootline reads .evtx files itself, on any system.</p>
+<pre><code>python3 rootline.py logs/ --html review.html</code></pre>
+<p>Files above 24 MB are read with several processes. The whole case is
+held in memory: about 2.6 GB for an 800 MB Sysmon log with 749,000
+records.</p>
+<p>The notes at the top name problems with the log itself. A checksum
+that does not match can mean editing, damage or a copy made while
+Windows was still writing. A jump in record numbers can mean removed
+records or a filtered export. Someone who edits a log carefully can fix
+both, so their absence proves nothing.</p>
+<p>Process links need either Sysmon, or Security 4688 with command lines
+enabled. For 4688 the parent is found by process number, only while that
+parent is known to be running, and only if its name agrees.</p>
+<p>To take only part of a log, export it as XML on a machine where
+logging is already enabled and you have read permission.</p>
 <pre><code>Get-WinEvent -LogName &#39;Microsoft-Windows-Sysmon/Operational&#39; -MaxEvents 5000 |
   ForEach-Object { $_.ToXml() } |
   Out-File -Encoding utf8 -NoClobber capture.xml
@@ -389,17 +431,22 @@ with</p>
   ForEach-Object { $_.ToXml() } |
   Out-File -Encoding utf8 -NoClobber security.xml</code></pre>
 <p>Source order follows the export, which may be newest first. Timelines
-are sorted in UTC. EVTX conversion requests oldest first. Compare by
-record ID, host and time, not just the ordinal. Binary EVTX conversion
-is Windows-only. XML accepts UTF-8 or BOM-marked UTF-16, concatenated
-Event elements, an Events wrapper, or Linux Sysmon XML with syslog
-prefixes. Comments, DTDs, CDATA, escaped XML, truncated events and
-arbitrary XML namespaces with prefixed Event tags are outside the
-supported format. Use trusted exports.</p>
+are sorted in UTC. Compare by record ID, host and time, not just the
+ordinal. XML accepts UTF-8 or BOM-marked UTF-16, concatenated Event
+elements, an Events wrapper, or Linux Sysmon XML with syslog prefixes.
+Comments, DTDs, CDATA, escaped XML, truncated events and arbitrary XML
+namespaces with prefixed Event tags are outside the supported format.
+Use trusted exports.</p>
 <h1 id="linux-evidence">LINUX EVIDENCE</h1>
 <pre><code>python3 rootline.py --live $$ --html shell.html
 python3 rootline.py linux.log --auto --html linux-review.html
 python3 rootline.py ssh-example.log --auto --json &gt; login.json</code></pre>
+<p>Linux audit logs show the most. Rootline reads what the audit rules
+of that machine recorded, so a command that was not watched is missing.
+The log does not name its machine. The file name is used instead, so
+web01-audit.log becomes web01.</p>
+<pre><code>sudo cp /var/log/audit/audit.log web01-audit.log
+python3 rootline.py web01-audit.log --html web01.html</code></pre>
 <p>Collect existing SSH service logs without changing service
 configuration. Choose your system's unit and a new destination. Access
 depends on journal permissions. Journal JSON must contain one object per
@@ -418,9 +465,12 @@ source address is always the last one in the message, because the user
 name is chosen by whoever connects. Journal records need a matching
 _COMM when that field is present. Plain text logs have no such
 protection: any local program may write a line that claims to be sshd.
-Sysmon XML and SSH are separate input modes. Do not concatenate
-different formats.</p>
+Sysmon XML and SSH are separate input modes. Keep different formats in
+separate files.</p>
 <h1 id="report-controls">REPORT CONTROLS</h1>
+<p>The strip at the top shows when things happened. Coloured columns
+hold a lead. Select one to jump there. Below it are the eight strongest
+stories. Select one to read its first lead.</p>
 <p>Open the HTML locally in a modern browser with JavaScript enabled.
 Use the arrows to review capture-wide leads. Select evidence numbers to
 expand records. The ancestry panel stays on the initial focus. To change
@@ -433,16 +483,383 @@ temporary. Printing covers only the current view. The complete HTML
 still contains all supported events and potentially sensitive
 identifiers.</p>
 <h1 id="correlation-and-rules">CORRELATION AND RULES</h1>
-<p>Sysmon IDs 1, 3, 5, 11–14, 22, 23 and 26 are supported. The engine
-links processes by host and process GUID, checks recorded creation and
-exit times, and stops on duplicate starts, missing parents, impossible
-order or cycles. Treat GUIDs and hostnames as untrusted evidence. No
-clock correction or cross-host attribution is performed. A parent link
-alone cannot prove intent. Windows Security 4688 is a separate audit
-record. A possible duplicate RL03 observation requires one isolated
-Sysmon and Security pair sharing hostname, numeric PID, case-folded
-image path and timestamps within one second. Both source numbers
-survive. This pairing never creates a parent edge.</p>
+<p>Run --checks for this list. The engine links processes by host and
+process GUID, checks recorded creation and exit times, and stops on
+duplicate starts, missing parents, impossible order or cycles. Treat
+GUIDs and hostnames as untrusted evidence. No clock correction or
+cross-host attribution is performed. A parent link alone cannot prove
+intent. Windows Security 4688 is a separate audit record. A possible
+duplicate RL03 observation requires one isolated Sysmon and Security
+pair sharing hostname, numeric PID, case-folded image path and
+timestamps within one second. Both source numbers survive. This pairing
+never creates a parent edge.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Check</th>
+<th>Level</th>
+<th>Technique</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RL01</td>
+<td>low</td>
+<td>T1105</td>
+<td>Outbound connection followed by a file write</td>
+</tr>
+<tr>
+<td>RL02</td>
+<td>medium</td>
+<td>T1547.001</td>
+<td>Startup registry value changed</td>
+</tr>
+<tr>
+<td>RL03</td>
+<td>medium</td>
+<td>T1552.004</td>
+<td>Certificate bundle referenced</td>
+</tr>
+<tr>
+<td>RL04</td>
+<td>high</td>
+<td>T1110</td>
+<td>Login accepted after repeated failures</td>
+</tr>
+<tr>
+<td>RL10</td>
+<td>high</td>
+<td>T1204.002</td>
+<td>Office or reader program started a command tool</td>
+</tr>
+<tr>
+<td>RL11</td>
+<td>high</td>
+<td>T1505.003</td>
+<td>Web or database service started a command tool</td>
+</tr>
+<tr>
+<td>RL12</td>
+<td>medium</td>
+<td>T1059.001</td>
+<td>PowerShell ran an encoded command</td>
+</tr>
+<tr>
+<td>RL13</td>
+<td>high</td>
+<td>T1059.001</td>
+<td>Script downloaded content and ran it</td>
+</tr>
+<tr>
+<td>RL14</td>
+<td>high</td>
+<td>T1218</td>
+<td>Windows tool used to fetch or run remote content</td>
+</tr>
+<tr>
+<td>RL15</td>
+<td>high</td>
+<td>T1490</td>
+<td>Recovery copies removed or recovery disabled</td>
+</tr>
+<tr>
+<td>RL16</td>
+<td>high</td>
+<td>T1070.001</td>
+<td>Event log or history cleared</td>
+</tr>
+<tr>
+<td>RL17</td>
+<td>high</td>
+<td>T1003</td>
+<td>Stored credentials accessed</td>
+</tr>
+<tr>
+<td>RL18</td>
+<td>high</td>
+<td>T1036.005</td>
+<td>System program name in the wrong folder</td>
+</tr>
+<tr>
+<td>RL19</td>
+<td>low</td>
+<td>T1204</td>
+<td>Program ran from a shared or temporary folder</td>
+</tr>
+<tr>
+<td>RL20</td>
+<td>high</td>
+<td>T1543.003</td>
+<td>Service installed with an unusual command</td>
+</tr>
+<tr>
+<td>RL21</td>
+<td>low</td>
+<td>T1543.003</td>
+<td>New service installed</td>
+</tr>
+<tr>
+<td>RL22</td>
+<td>medium</td>
+<td>T1053.005</td>
+<td>Scheduled task runs a script or user-folder program</td>
+</tr>
+<tr>
+<td>RL23</td>
+<td>medium</td>
+<td>T1136</td>
+<td>Account created</td>
+</tr>
+<tr>
+<td>RL24</td>
+<td>high</td>
+<td>T1098</td>
+<td>Account given administrator rights</td>
+</tr>
+<tr>
+<td>RL25</td>
+<td>high</td>
+<td>T1562</td>
+<td>Protection or logging switched off</td>
+</tr>
+<tr>
+<td>RL26</td>
+<td>high</td>
+<td>T1204</td>
+<td>Security software found something</td>
+</tr>
+<tr>
+<td>RL27</td>
+<td>medium</td>
+<td>T1055</td>
+<td>Code started inside another program</td>
+</tr>
+<tr>
+<td>RL28</td>
+<td>high</td>
+<td>T1546.003</td>
+<td>Program tied to a Windows management event</td>
+</tr>
+<tr>
+<td>RL29</td>
+<td>high</td>
+<td>T1110.003</td>
+<td>One source tried many accounts</td>
+</tr>
+<tr>
+<td>RL30</td>
+<td>medium</td>
+<td>T1110.001</td>
+<td>Many failed logins from one source</td>
+</tr>
+<tr>
+<td>RL31</td>
+<td>high</td>
+<td>T1021</td>
+<td>Command run from another machine</td>
+</tr>
+<tr>
+<td>RL32</td>
+<td>medium</td>
+<td>T1547</td>
+<td>Hidden start-up place changed</td>
+</tr>
+<tr>
+<td>RL33</td>
+<td>high</td>
+<td>T1548.002</td>
+<td>Windows approval prompt likely avoided</td>
+</tr>
+<tr>
+<td>RL34</td>
+<td>medium</td>
+<td>T1082</td>
+<td>Several look-around commands in a row</td>
+</tr>
+<tr>
+<td>RL35</td>
+<td>high</td>
+<td>T1036.003</td>
+<td>Known tool running under another name</td>
+</tr>
+<tr>
+<td>RL36</td>
+<td>medium</td>
+<td>T1558</td>
+<td>Old-style Kerberos ticket requested</td>
+</tr>
+<tr>
+<td>RL37</td>
+<td>high</td>
+<td>T1003.006</td>
+<td>Password data requested from a domain controller</td>
+</tr>
+<tr>
+<td>RL38</td>
+<td>low</td>
+<td>T1021.002</td>
+<td>Administrator share opened over the network</td>
+</tr>
+<tr>
+<td>RL39</td>
+<td>medium</td>
+<td>T1569.002</td>
+<td>Service control over the network</td>
+</tr>
+<tr>
+<td>RL40</td>
+<td>high</td>
+<td>T1036.007</td>
+<td>Program disguised as a document</td>
+</tr>
+<tr>
+<td>RL41</td>
+<td>medium</td>
+<td>T1068</td>
+<td>Driver without a valid signature loaded</td>
+</tr>
+<tr>
+<td>RL44</td>
+<td>high</td>
+<td>T1059.001</td>
+<td>PowerShell text matches known attack toolkits</td>
+</tr>
+<tr>
+<td>RL45</td>
+<td>high</td>
+<td>T1059.003</td>
+<td>Command window started by a program that should not need one</td>
+</tr>
+<tr>
+<td>RL46</td>
+<td>high</td>
+<td>T1572</td>
+<td>Remote desktop reached through a tunnel</td>
+</tr>
+<tr>
+<td>RL47</td>
+<td>medium</td>
+<td>T1550.002</td>
+<td>Login made with borrowed credentials</td>
+</tr>
+<tr>
+<td>RL48</td>
+<td>medium</td>
+<td>T1574</td>
+<td>Program file placed in the Windows folder by a user program</td>
+</tr>
+<tr>
+<td>RL49</td>
+<td>medium</td>
+<td>T1574.001</td>
+<td>Windows program loaded a library from a user folder</td>
+</tr>
+<tr>
+<td>RL50</td>
+<td>high</td>
+<td>T1105</td>
+<td>Downloaded script sent straight to a shell</td>
+</tr>
+<tr>
+<td>RL51</td>
+<td>high</td>
+<td>T1059.004</td>
+<td>Interactive shell opened through a script or network tool</td>
+</tr>
+<tr>
+<td>RL52</td>
+<td>high</td>
+<td>T1218</td>
+<td>Program started through the system loader</td>
+</tr>
+<tr>
+<td>RL53</td>
+<td>high</td>
+<td>T1003.008</td>
+<td>Password file read with a general tool</td>
+</tr>
+<tr>
+<td>RL54</td>
+<td>medium</td>
+<td>T1552.004</td>
+<td>Private key read with a general tool</td>
+</tr>
+<tr>
+<td>RL55</td>
+<td>medium</td>
+<td>T1040</td>
+<td>Network traffic capture started</td>
+</tr>
+<tr>
+<td>RL56</td>
+<td>high</td>
+<td>T1485</td>
+<td>Backups or a whole folder deleted</td>
+</tr>
+<tr>
+<td>RL57</td>
+<td>medium</td>
+<td>T1531</td>
+<td>Account deleted</td>
+</tr>
+<tr>
+<td>RL58</td>
+<td>medium</td>
+<td>T1059</td>
+<td>Program ran from a temporary or hidden folder</td>
+</tr>
+<tr>
+<td>RL59</td>
+<td>low</td>
+<td>T1489</td>
+<td>Service stopped by hand</td>
+</tr>
+<tr>
+<td>RL60</td>
+<td>medium</td>
+<td>T1543</td>
+<td>Start-up or login file changed on Linux</td>
+</tr>
+<tr>
+<td>RL61</td>
+<td>medium</td>
+<td>T1112</td>
+<td>Remote desktop settings changed</td>
+</tr>
+<tr>
+<td>RL62</td>
+<td>medium</td>
+<td>T1055</td>
+<td>Program opened a system process with full rights</td>
+</tr>
+<tr>
+<td>RL63</td>
+<td>medium</td>
+<td>T1204.002</td>
+<td>Script file opened from a user or download folder</td>
+</tr>
+<tr>
+<td>RL64</td>
+<td>medium</td>
+<td>T1197</td>
+<td>Background transfer from an unusual address</td>
+</tr>
+<tr>
+<td>RL65</td>
+<td>high</td>
+<td>T1505.001</td>
+<td>Database command feature switched on</td>
+</tr>
+</tbody>
+</table>
+<p>More about the first four:</p>
 <dl>
 <dt><strong>RL01</strong></dt>
 <dd>
@@ -455,8 +872,8 @@ can be missed.
 <dt><strong>RL02</strong></dt>
 <dd>
 Sysmon 13 sets a named value directly under CurrentVersion Run or
-RunOnce. Verify the full registry path and program signature. Policy
-entries and other persistence mechanisms are outside this rule.
+RunOnce. Verify the full registry path and program signature. The level
+is low when the value points into Program Files.
 </dd>
 <dt><strong>RL03</strong></dt>
 <dd>
@@ -479,12 +896,10 @@ mean there was no attack.
 <p>Keep the original evidence. Use a Velociraptor collection or a
 Windows export to obtain a supported EVTX or XML file. Compare a
 Hayabusa or Chainsaw lead by host, timestamp, provider and record ID
-against the same source. Use Timesketch for broader case timelines.
-Rootline does not execute Sigma or import those tools' proprietary
-results. For the user's whoseclock and backtrail workflows, confirm
-clock differences separately before interpreting cross-host order.
-Rootline preserves original source positions and makes no automatic
-corrections.</p>
+against the same source. Use Timesketch for broader case timelines. For
+whoseclock and backtrail workflows, confirm clock differences separately
+before interpreting cross-host order. Rootline preserves original source
+positions and makes no automatic corrections.</p>
 <h1 id="exit-status-and-troubleshooting">EXIT STATUS AND
 TROUBLESHOOTING</h1>
 <p>Batch mode returns 0 on success, including zero matches. Expected

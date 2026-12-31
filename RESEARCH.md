@@ -72,6 +72,7 @@ only. The same author chose the checks and ran the test.
 | Clean machine | Records used | High | Medium | Low |
 |---|---:|---:|---:|---:|
 | Windows 10, many programs being installed (tuning) | 749,332 | 2 | 56 | 8 |
+| Windows Server 2022 (tuning) | 173,674 | 1 | 1 | 29 |
 | Windows 7 (held back) | 126,845 | 2 | 8 | 42 |
 | Windows Server 2022 while becoming a domain server (held back) | 432,517 | 13 | 22 | 9 |
 
