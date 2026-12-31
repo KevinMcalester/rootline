@@ -1,11 +1,11 @@
-# Rootline 0.4 · Engineering and validation notes
+# Rootline 0.5 · Engineering and validation notes
 
 ## What informed the design
 
 | Reference | Applied here | Important difference |
 |---|---|---|
 | [Velociraptor artifacts](https://docs.velociraptor.app/docs/artifacts/) | Separate collection from investigation. Read native evidence or take a scoped Linux snapshot. | No fleet management or VQL. |
-| [Hayabusa](https://github.com/Yamato-Security/hayabusa) | Keep rule identifiers alongside an ordered timeline and searchable records. | Four built-in heuristics, no Sigma engine. |
+| [Hayabusa](https://github.com/Yamato-Security/hayabusa) | Keep rule identifiers alongside an ordered timeline and searchable records. | Fewer rules and slower. Adds process stories, a reason and a harmless explanation per lead. |
 | [Chainsaw](https://github.com/WithSecureOpenSource/chainsaw) | Separate targeted search from automated hunting. Normalize Security and Sysmon fields explicitly. | No MFT parsing or arbitrary rule mapping. |
 | [Timesketch](https://timesketch.org/guides/user/basic-concepts/) | Preserve a case context, filter the timeline, mark and export records. | Local file only. Marks are in memory. |
 | [Microsoft Defender](https://learn.microsoft.com/en-us/defender-endpoint/investigate-alerts) | Put a process chain beside a complementary timeline and evidence. | No sensor, reputation service or automated containment. |
@@ -20,8 +20,8 @@ and [backtrail](https://github.com/KevinMcalester/backtrail) by examining eviden
 [Microsoft's Solorigate analysis](https://www.microsoft.com/en-us/security/blog/2020/12/18/analyzing-solorigate-the-compromised-dll-file-that-started-a-sophisticated-cyberattack-and-how-microsoft-defender-helps-protect/)
 describes malicious code running as part of trusted software. A familiar process
 name and apparently normal parent are weak grounds for clearing a host. Rootline
-preserves available hashes and the source event. It lacks module-load analysis,
-so the affected DLL could be invisible.
+preserves available hashes and the source event. It checks libraries loaded from
+user folders only, so a changed library in its normal place stays invisible.
 
 [Mandiant's investigation of 3CX](https://cloud.google.com/blog/topics/threat-intelligence/3cx-software-supply-chain-compromise)
 traced the incident back to another compromised software package. The earliest
@@ -38,7 +38,74 @@ host and distribution evidence. Neither historical incident was replayed.
   These references motivate questions. Neither a match nor the selected thresholds
   represent a validated ATT&CK technique identification.
 
-## Observed replay results
+## Version 0.5: measured on recorded attacks
+
+None of these recordings are bundled.
+
+| Material | Used for |
+|---|---|
+| [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES), 278 Windows logs | Detection |
+| [NextronSystems/evtx-baseline](https://github.com/NextronSystems/evtx-baseline) 0.8.5, four clean Windows machines | False alarms |
+| Audit logs of four Linux machines from a public intrusion exercise | Linux checks |
+| [SigmaHQ](https://github.com/SigmaHQ/sigma) rules, medium level and above, 2,751 usable | The --sigma option |
+
+**How it was split.** The 278 logs were divided by a hash of the file name. 121
+were studied while writing checks. The other 157 were run once, after the checks
+were frozen, and only totals were read. Two of the clean machines were used for
+tuning and two were held back in the same way.
+
+| | Medium or high lead | Only low | Nothing Rootline reads |
+|---|---:|---:|---:|
+| Studied, built-in checks | 86 of 121 | 4 | 11 |
+| Held out, built-in checks | 78 of 157 | 11 | 12 |
+| Studied, with Sigma | 96 of 121 | | 11 |
+| Held out, with Sigma | 122 of 157 | | 12 |
+
+The gap between 71% and 50% is the price of studying a set. Expect the lower
+number on new cases. An earlier draft of the checks scored 65 on the held-out
+logs, and that total was known before the final run. A lead in a file does not
+prove that it names the right record: this was read by hand for studied files
+only. The same author chose the checks and ran the test.
+
+**False alarms, built-in checks**
+
+| Clean machine | Records used | High | Medium | Low |
+|---|---:|---:|---:|---:|
+| Windows 10, many programs being installed (tuning) | 749,332 | 2 | 56 | 8 |
+| Windows 7 (held back) | 126,845 | 2 | 8 | 42 |
+| Windows Server 2022 while becoming a domain server (held back) | 432,517 | 13 | 22 | 9 |
+
+The held-back rows were measured before any fix. Three mistakes seen there were then
+corrected: Sysmon opening processes, the directory service writing its own database,
+and store app registration. The server then gave
+2 high, 22 medium and 9 low leads. Detection totals did not change. Sigma rules
+added 43 medium or high leads on the Windows 7 machine.
+
+**Linux.** On the four audit logs (15,937 usable records, 2.9 s) Rootline gave 25
+leads in 16 stories. The five strongest hold the terminal opened through a script,
+the encryption run, deleted data and backups, reading of the password file and a
+private key, the guessed login and the downloaded script. One of the five is the
+operators stopping their own network sensor. RL52, RL54 and RL56 were written or
+changed after seeing this case, so it is an example and not a test.
+
+**Reader.** Records were compared field by field with the output of Windows itself:
+559 of 559 PowerShell, 6,000 of 6,000 Defender and 1,500 of 1,500 Application
+records were the same. The clean machines gave no damaged records.
+
+**Speed.** Four-core desktop, Python 3.14. An 800 MB Sysmon log with 749,437 records
+was read in 67 s and checked in 14 s, using 2.6 GB of memory. Sigma rules are much
+slower, about 1,000 records a second with 2,751 rules.
+
+**Hostile files.** 400 randomly damaged logs are read in the tests without a crash.
+Templates that call each other are stopped after 50,000 parts. Long command lines
+and scripts are cut into pieces before the checks, so text made to be slow costs
+seconds. A script longer than 50,000 letters is checked only at its start.
+
+**Known gaps.** A held-out attack has about an even chance of being missed without
+Sigma rules. Tools renamed and changed to avoid known words are missed. Checks see
+only what was logged. macOS logs are not read.
+
+## Older replay results, versions 0.2 to 0.4
 
 No external raw logs or credentials are bundled. Dataset labels do not provide
 independent per-event verdicts for the four rules. The following are coverage
@@ -66,8 +133,8 @@ checks. SHA-256 values identify the exact extracts used.
 Run python3 evaluate.py. The evaluator asks whether the named rule fired for
 each authored scenario. The intended outcome is assigned by the scenario author.
 This deliberately includes workflows which look alike but have different business
-authorization. Six true positives, six true negatives, four false positives and
-four false negatives across 20 scenarios. FPR = 4/10. FNR = 4/10.
+authorization. Seven true positives, six true negatives, four false positives and
+three false negatives across 20 scenarios. FPR = 4/10. FNR = 3/10.
 These figures are neither production estimates nor an independent holdout.
 See evaluation.txt for every scenario. In particular the engine cannot see
 authorization, first-try stolen credentials or transfers outside its window.
@@ -91,11 +158,17 @@ benchmark.txt. Times vary with load. No Raspberry Pi performance claim.
 
 Live Linux procfs verified a child launched by the test harness and its current
 parent. An additional shell snapshot was collected. No external endpoint data
-was retrieved. Windows event XML was replayed on Linux. Native EVTX, PowerShell,
-Windows UI, SSH transport, live journal and remote endpoints were not validated.
-Node exercised search, filters, marking and a lineage jump with a small DOM
-test double. Actual browser layout, downloads and printing remain unverified.
+was retrieved. Printing and downloads from the report remain unverified.
 The replay and speed figures above were measured with 0.3.
+
+## Changes in 0.5
+
+* Reads .evtx on any system without PowerShell, Linux audit logs, several files and folders.
+* Follows processes in Security 4688 and audit logs, not only in Sysmon.
+* More checks with level and technique, stories, Sigma rules, notes about the log itself.
+* The report shows a time strip and stories.
+* Some Sysmon versions write the time in another style. Those records were skipped
+  as damaged in an early 0.5 build. Found with the clean Windows 10 log.
 
 ## Changes in 0.4
 

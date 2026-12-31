@@ -120,14 +120,15 @@ def _(v):
         r'wevtutil\S* (?:cl|clear-log)\b|\bclear-eventlog\b|clearlog\(|\bhistory -c\b|\bshred\b.*(?:/var/log|history)|>\s*/var/log/(?:auth|secure|wtmp|syslog)|\brm\b.* /var/log/?\*?(?:$| )',s)
 
 MASKS={0x1010,0x1410,0x1438,0x143a,0x1f0fff,0x1f1fff,0x1f3fff,0x1fffff,0x10,0x50}
-TRUSTED=rx(r'^c:\\(?:windows\\(?:system32|syswow64)\\(?:(?:wininit|csrss|services|lsm|svchost|wbem\\wmiprvse|mrt|msiexec|werfault)\.exe)|program files|programdata\\microsoft\\windows defender)')
+TRUSTED=rx(r'^c:\\(?:windows\\(?:system32|syswow64)\\(?:(?:wininit|csrss|services|lsm|svchost|wbem\\wmiprvse|mrt|msiexec|werfault)\.exe)|windows\\sysmon(?:64)?\.exe$|program files|programdata\\microsoft\\windows defender)')
 @rule('RL17',HIGH,'T1003','Stored credentials accessed',
       'A program read the memory or files where Windows keeps passwords. Security products do this too.',
       'Confirm which program it was. If it is not known, treat the accounts used on this machine as exposed.',
       START|SCRIPT|FILE|{'Process opened'})
 def _(v):
     if v.kind in FILE:
-        return v.win and re.search(r'\\lsass[^\\]*\.dmp$|\\mimilsa\.log$|\\(?:ntds\.dit|sam\.save)$',v.get('targetfilename'),re.I)
+        own=v.path=='c:\\windows\\system32\\lsass.exe' and v.get('targetfilename').lower().endswith('\\ntds.dit')
+        return v.win and not own and re.search(r'\\lsass[^\\]*\.dmp$|\\mimilsa\.log$|\\(?:ntds\.dit|sam\.save)$',v.get('targetfilename'),re.I)
     if v.kind=='Process opened':
         try:
             mask=int(v.f.get('grantedaccess','0'),0)
@@ -238,7 +239,7 @@ def _(v): return True
 @rule('RL27',MEDIUM,'T1055','Code started inside another program',
       'One program created a running thread in another. Debuggers and security tools do this too.',
       'Check the program that did it and what the target did afterwards.',{'Remote thread'})
-def _(v): return v.path!=v.get('targetimage').lower() and not re.search(r'\\(?:csrss|wininit|winlogon|services|svchost|wmiprvse|werfault|dwm|vboxtray|vmtoolsd)\.exe$|^c:\\programdata\\microsoft\\windows defender\\platform\\',v.path)
+def _(v): return v.path!=v.get('targetimage').lower() and not re.search(r'\\(?:csrss|wininit|winlogon|services|svchost|wmiprvse|werfault|dwm|vboxtray|vmtoolsd)\.exe$|^c:\\windows\\sysmon(?:64)?\.exe$|^c:\\programdata\\microsoft\\windows defender\\platform\\',v.path)
 
 @rule('RL28',HIGH,'T1546.003','Program tied to a Windows management event',
       'A permanent WMI subscription starts something when a condition is met. It survives restarts.',
@@ -265,7 +266,7 @@ NORMAL=re.compile(r'^(?:explorer\.exe|(?:c:\\windows\\system32\\)?userinit\.exe,
 def _(v):
     if v.kind in FILE:
         return v.win and re.search(r'\\start menu\\programs\\startup\\[^\\]+$|\\wbem\\mof\\',v.get('targetfilename'),re.I) and not v.get('targetfilename').lower().endswith('desktop.ini')
-    return AUTORUN(v.get('targetobject')) and not NORMAL(v.get('details').lower()) and not (
+    return AUTORUN(v.get('targetobject')) and not v.get('targetobject').lower().startswith('hklm\\schema\\') and not NORMAL(v.get('details').lower()) and not (
         'active setup' in v.get('targetobject').lower() and re.search(r'^"?c:\\program files',v.get('details').lower()))
 
 HIJACK=rx(r'\\(?:ms-settings|mscfile|exefile|folder|launcher\.systemsettings|appx\w*)\\shell\\(?:open|runas)\\command|\\app paths\\control\.exe|\\environment\\(?:windir|systemroot|cor_profiler)|\\volatile environment\\(?:windir|systemroot)')
@@ -276,6 +277,9 @@ ELEVATE=set('fodhelper.exe computerdefaults.exe eventvwr.exe sdclt.exe slui.exe 
 def _(v):
     if v.kind in REG:
         name=v.get('targetobject').lower()
+        # Windows registers store apps with a class number, not a command.
+        if v.path=='c:\\windows\\system32\\svchost.exe' and '\\appx' in name and re.fullmatch(r'\{[\dA-Fa-f-]{36}\}',v.get('details')):
+            return False
         return HIJACK(name) or name.endswith(('\\enablelua','\\consentpromptbehavioradmin')) and v.get('details').endswith('0)')
     return (v.path.startswith('c:\\windows \\') or v.name=='wusa.exe' and re.search(r'/extract|(?:users|temp|programdata)\\\S*\.cab',v.cmd)
         or v.parent in ELEVATE|{'perfmon.exe','wusa.exe'} and (v.name in SHELLS or '\\temp\\' in v.path)

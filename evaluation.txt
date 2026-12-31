@@ -3,7 +3,7 @@ RL01 FN Slow unapproved transfer
 RL01 FP Approved updater
 RL01 TN Inbound service
 RL02 TP Unapproved startup entry
-RL02 FN Unauthorized policy startup entry
+RL02 TP Unauthorized policy startup entry
 RL02 FP Approved installer
 RL02 TN Application preferences
 RL03 TP Unauthorized key bundle inspection
@@ -18,6 +18,6 @@ RL04 TN Different account
 RL04 TP Unauthorized login four failures
 RL02 TP Unauthorized one-time startup
 RL01 TN Write before connection
-{'TP': 6, 'FN': 4, 'FP': 4, 'TN': 6}
+{'TP': 7, 'FN': 3, 'FP': 4, 'TN': 6}
 False positive rate 40.0%
-False negative rate 40.0%
+False negative rate 30.0%

@@ -74,7 +74,7 @@ class Console(cmd.Cmd):
     def do_stories(self,arg):
         """stories — show leads grouped by what belongs together, strongest first."""
         self.need()
-        for line in self.core.overview(self.case,False,self.events,8):
+        for line in self.core.overview(self.case,False,self.events,8,'Follow a record with focus NUMBER, or see leads.'):
             print(re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','?',line))
     def do_use(self,arg):
         """use NUMBER — explain a lead and select its principal evidence."""

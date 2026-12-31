@@ -8,7 +8,8 @@ import sys
 def payload():
     folder = Path(__file__).resolve().parent
     sources = {name:(folder/name).read_text(encoding='utf8')
-               for name in ('rootline.py','investigate.py','native.py','console.py','test_rootline.py','test_native.py','windows.xml','rootline','ui/style.css','ui/app.js','ui/layout.html')}
+               for name in ('rootline.py','investigate.py','native.py','console.py','evtx.py','evidence.py','audit.py','rules.py','sigma.py',
+                            'test_rootline.py','test_native.py','test_evidence.py','windows.xml','rootline','ui/style.css','ui/app.js','ui/layout.html')}
     return ('import tempfile, subprocess, sys, pathlib\n'
             'print(sys.version,flush=True)\n'
             'if sys.version_info < (3,11): sys.exit("Python 3.11+ required")\n'

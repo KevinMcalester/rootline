@@ -108,7 +108,7 @@ def notices(report):
             out.append(f"{s['name']}: record numbers jump {len(s['gaps'])} times ({missing} numbers missing). Records may have been removed")
     return out
 
-def overview(report,commands,events,limit=12):
+def overview(report,commands,events,limit=12,hint='Follow one with --event NUMBER, or write a report with --html NEWFILE.'):
     lines=[]
     hits=report['findings']
     for s in report.get('sources',()):
@@ -121,7 +121,7 @@ def overview(report,commands,events,limit=12):
     if not hits:
         return lines+['','No check matched. That does not show the machine is clean. List the records with --events.']
     count={k:sum(h['level']==k for h in hits) for k in ('high','medium','low')}
-    lines+=['',f"{len(stories)} stories from {len(hits)} leads ({count['high']} high, {count['medium']} medium, {count['low']} low). Strongest first."]
+    lines+=['',f"{len(stories)} {'story' if len(stories)==1 else 'stories'} from {len(hits)} {'lead' if len(hits)==1 else 'leads'} ({count['high']} high, {count['medium']} medium, {count['low']} low). Strongest first."]
     for n,rows in list(stories.items())[:limit]:
         first=events[rows[0]['evidence'][0]]
         lines+=['',f"STORY {n}  {first['host']}  {rows[0]['first'][:19]} to {rows[0]['last'][:19]} UTC"]
@@ -135,7 +135,7 @@ def overview(report,commands,events,limit=12):
             lines.append(f'  and {len(rows)-8} more leads')
     if len(stories)>limit:
         lines+=['',f'{len(stories)-limit} weaker stories not shown. Use --html for all of them.']
-    return lines+['','Follow one with --event NUMBER, or write a report with --html NEWFILE.']
+    return lines+['',hint]
 
 def render(report,commands):
     lines = [f"SHA256 {report['sha256']}",f"{report['supported']} supported / {report['ignored']} ignored"]
@@ -153,6 +153,21 @@ def render(report,commands):
         lines.append('Excluded links to review: '+str(report['excluded']))
     return lines
 
+def checks():
+    """Every built-in check as (number, level, technique, title, why)."""
+    import rules
+    from investigate import OLD
+    old={'RL01':('Outbound connection followed by a file write','The same process connected out and wrote a file within a minute.'),
+         'RL02':('Startup registry value changed','A Run or RunOnce value was set. Low when it points into Program Files.'),
+         'RL03':('Certificate bundle referenced','certutil named a PFX or P12 file.'),
+         'RL04':('Login accepted after repeated failures','Three or more failures, then a success, within five minutes.')}
+    rows=[(k,OLD[k]['level'],OLD[k]['technique'],*v) for k,v in old.items()]
+    rows+=[(r['id'],r['level'],r['technique'],r['title'],r['why']) for r in rules.RULES]
+    rows+=[('RL29','high','T1110.003','One source tried many accounts','Six or more accounts failed from one address within ten minutes.'),
+           ('RL30','medium','T1110.001','Many failed logins from one source','Ten or more failures from one address within ten minutes.'),
+           ('RL34','medium','T1082','Several look-around commands in a row','Four or more different commands about the system from one parent within five minutes.')]
+    return sorted(rows)
+
 def sigma_rules(path,level):
     if not path:
         return ()
@@ -169,6 +184,7 @@ def main():
     p.add_argument('--version',action='version',version='rootline '+VERSION)
     p.add_argument('--console',action='store_true',help='open the investigation console')
     p.add_argument('--manual',action='store_true',help='print full user manual')
+    p.add_argument('--checks',action='store_true',help='list the built-in checks')
     p.add_argument('--live',type=int,metavar='PID',help='Linux snapshot of current ancestry')
     p.add_argument('--year',type=int,help='Single year for classic SSH syslog')
     p.add_argument('--offset',help='Timezone offset for classic SSH syslog, e.g. --offset=-0600')
@@ -184,6 +200,10 @@ def main():
     print(LOGO,file=sys.stderr)
     if a.manual:
         print(Path(__file__).with_name('MANUAL.md').read_text(encoding='utf8'))
+        return
+    if a.checks:
+        for r in checks():
+            print(f'{r[0]}  {r[1]:6}  {r[2]:9}  {r[3]}')
         return
     if a.console and (a.html or a.json or a.live is not None or a.event is not None or a.auto or a.commands):
         p.error("Console accepts only a capture and date options")

@@ -12,11 +12,13 @@ Vcs-Browser: https://github.com/KevinMcalester/rootline
 Package: rootline
 Architecture: all
 Depends: ${python3:Depends}, ${misc:Depends}
-Description: offline review of process ancestry and login evidence
- Rootline reads Sysmon and Windows Security event XML, OpenSSH logs and
- journal JSON lines. It traces recorded process ancestry, lists a small set
- of explained review leads and writes a self-contained HTML report.
+Recommends: python3-yaml
+Description: offline triage of Windows and Linux event logs
+ Rootline reads Windows event logs (EVTX or XML), Linux audit logs, OpenSSH
+ logs and journal JSON lines. It runs explained checks linked to MITRE ATT&CK,
+ groups related leads into stories, traces which program started which and
+ writes a self-contained HTML report. Sigma rules can be added.
  .
  It works on saved evidence without network access and never changes the
- source file. On Linux it can also take a snapshot of one running process
+ source files. On Linux it can also take a snapshot of one running process
  and its current parents.

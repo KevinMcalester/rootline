@@ -267,6 +267,8 @@ def parse(path,raw,year,offset,start,notes,hints):
     if raw[:8]==b'ElfFile\0':
         yield from windows_log(path,raw,start,notes)
         return
+    if path.suffix.lower()=='.evtx':
+        raise ValueError('Not a Windows event log, or its header is damaged')
     encoding='utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig'
     # Undecodable bytes are kept visible as \\xNN. Text logs may carry them, event XML may not.
     data=raw.decode(encoding,'backslashreplace')
