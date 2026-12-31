@@ -34,3 +34,17 @@ dt{color:var(--muted)}dd{margin:0}details button{margin:0 20px 15px}.pager{justi
 footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font-size:13px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}summary{grid-template-columns:1fr 2fr}summary:after{display:none}.target{grid-column:1/-1}#stats div{padding:0 14px}article{padding:16px}.filters>*{flex:1 1 140px}header .grow,header .mono{display:none}.bar{gap:7px}header button{padding:6px;font-size:12px}#stats{margin-top:10px}}
 @media print{header button,.filters,.pager,details button{display:none}body{background:white}header{color:black}article,details{break-inside:avoid}#path{max-height:none;overflow:visible}}
+.level{display:inline-block;width:72px;text-align:center;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:5px;padding:2px 8px}
+.level.high{background:#9b2c1f;color:white}.level.medium{background:#f3c46b;color:#3c2a00}.level.low{background:#dfe7e5;color:#33474c}
+.tags{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#picture{background:white;border:1px solid var(--line);border-radius:12px;padding:18px 24px 12px}
+#strip{display:flex;align-items:flex-end;gap:2px;height:92px;margin-top:14px;border-bottom:1px solid var(--line)}
+.bin{flex:1;height:var(--h);padding:0;border:0;border-radius:2px 2px 0 0;background:#b9cbc6;min-width:0}
+.bin.high{background:#9b2c1f}.bin.medium{background:#dc9a2c}.bin.low{background:#6f9f92}.bin:disabled{opacity:0}
+.bin:hover:not(:disabled){background:#132e34}#stripText{font-size:13px;color:var(--muted);margin:8px 0 0}
+#stories{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-bottom:22px}
+.story{text-align:left;padding:16px 18px;border-radius:12px;border-color:var(--line);color:var(--ink);font-weight:400;align-self:stretch;display:flex;flex-direction:column}
+.story ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:7px}.story li{display:flex;gap:10px;align-items:flex-start}.story .level{flex:none}
+.story .mono{font-size:12px;color:var(--muted)}
+#notes p{background:#fff6e2;border:1px solid #ecd49c;border-radius:8px;padding:9px 14px;margin:0 0 10px}
+@media(max-width:820px){#stories{grid-template-columns:1fr}#picture{padding:14px}.bin{border-radius:1px}#strip{gap:1px}}

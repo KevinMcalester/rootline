@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ozuC+ziBAG/pCJuWxhWGFAAYWyflkuRH+qaH/zjXFFI='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-28Pcd97XyLuJB9GbTsCf6SAt4K2KzTpz0S0ALh+vBJA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rootline · Investigation</title><style>:root{--ink:#132e34;--muted:#50656b;--line:#d4dfdc;--green:#086658;--paper:#f3f6f4}
 *{box-sizing:border-box}
@@ -38,14 +38,31 @@ dt{color:var(--muted)}dd{margin:0}details button{margin:0 20px 15px}.pager{justi
 footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font-size:13px}
 @media(max-width:820px){.grid{grid-template-columns:1fr}summary{grid-template-columns:1fr 2fr}summary:after{display:none}.target{grid-column:1/-1}#stats div{padding:0 14px}article{padding:16px}.filters>*{flex:1 1 140px}header .grow,header .mono{display:none}.bar{gap:7px}header button{padding:6px;font-size:12px}#stats{margin-top:10px}}
 @media print{header button,.filters,.pager,details button{display:none}body{background:white}header{color:black}article,details{break-inside:avoid}#path{max-height:none;overflow:visible}}
+.level{display:inline-block;width:72px;text-align:center;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:5px;padding:2px 8px}
+.level.high{background:#9b2c1f;color:white}.level.medium{background:#f3c46b;color:#3c2a00}.level.low{background:#dfe7e5;color:#33474c}
+.tags{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#picture{background:white;border:1px solid var(--line);border-radius:12px;padding:18px 24px 12px}
+#strip{display:flex;align-items:flex-end;gap:2px;height:92px;margin-top:14px;border-bottom:1px solid var(--line)}
+.bin{flex:1;height:var(--h);padding:0;border:0;border-radius:2px 2px 0 0;background:#b9cbc6;min-width:0}
+.bin.high{background:#9b2c1f}.bin.medium{background:#dc9a2c}.bin.low{background:#6f9f92}.bin:disabled{opacity:0}
+.bin:hover:not(:disabled){background:#132e34}#stripText{font-size:13px;color:var(--muted);margin:8px 0 0}
+#stories{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-bottom:22px}
+.story{text-align:left;padding:16px 18px;border-radius:12px;border-color:var(--line);color:var(--ink);font-weight:400;align-self:stretch;display:flex;flex-direction:column}
+.story ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:7px}.story li{display:flex;gap:10px;align-items:flex-start}.story .level{flex:none}
+.story .mono{font-size:12px;color:var(--muted)}
+#notes p{background:#fff6e2;border:1px solid #ecd49c;border-radius:8px;padding:9px 14px;margin:0 0 10px}
+@media(max-width:820px){#stories{grid-template-columns:1fr}#picture{padding:14px}.bin{border-radius:1px}#strip{gap:1px}}
 </style></head>
 <body><header><div class="wrap bar">
 <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 5H21L34 19H6L21 34" fill="none" stroke="#97efbb" stroke-width="3"/><g fill="#97efbb"><circle cx="6" cy="5" r="4"/><circle cx="34" cy="19" r="4"/><circle cx="21" cy="34" r="4"/></g></svg>
-<strong>ROOTLINE</strong><span class="mono">0.4</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
+<strong>ROOTLINE</strong><span class="mono">0.5</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
 <noscript>Open this report locally with JavaScript enabled, or use the CLI for a text summary.</noscript>
 <main class="wrap">
 <div class="intro"><div><div class="label" id="file"></div><h1 id="title">Evidence review</h1><div id="summary"></div></div>
 <div id="stats"></div></div>
+<div id="notes"></div>
+<section id="picture" aria-label="Activity over time"><div class="bar"><h2>When it happened</h2><span class="grow"></span><span id="span" class="mono"></span></div><div id="strip"></div><p id="stripText"></p></section>
+<div class="bar heading"><h2>Stories</h2><span class="grow"></span><span id="storyCount"></span></div><div id="stories"></div>
 <div class="grid"><article><div class="bar"><h2>Review leads</h2><span class="grow"></span><button id="back" aria-label="Previous lead">←</button><span id="position"></span><button id="next" aria-label="Next lead">→</button></div><div id="lead"></div></article>
 <article><h2 id="pathTitle">Recorded ancestry</h2><div id="path"></div><p id="limit"></p></article></div>
 <div class="bar heading"><h2>Evidence timeline</h2><span class="grow"></span><span id="count" aria-live="polite"></span></div>
@@ -55,7 +72,7 @@ footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font
 <div id="rows"></div>
 <div class="bar pager"><button id="prevPage">Previous</button><span id="page"></span><button id="nextPage">Next</button></div>
 <footer><b>Source integrity</b><p id="digest"></p><p id="note"></p>UTC · Numbers refer to the original source order. Marks last until this page closes. Print includes the current page and expanded evidence only.</footer>
-</main><script type="application/json" id="data">{"source":"windows.xml","sha256":"1811e5fd9f9d62216526952ef4b6685cfa652c832226f3942b905d3bc3ab5a8c","ignored":0,"findings":[{"rule":"RL01","title":"Outbound connection followed by a file write","reason":"The same process connected to 192.0.2.45 and wrote C:\\Temp\\sample 1 s later. Timing alone cannot establish the file source.","check":"Compare proxy or flow records with the file hash and check whether the file later ran. Updaters commonly match this pattern.","evidence":[4,5]}],"focus":4,"excluded":[],"boundary":"Missing process creation","rows":[[1,"2026-10-01T12:00:01+00:00","lab","Start","explorer.exe",{"image":"C:\\Windows\\explorer.exe","processid":"71"},1,"","00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000000"],[2,"2026-10-01T12:00:02+00:00","lab","Start","sync.exe",{"image":"C:\\Tools\\sync.exe","processid":"72"},1,"","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000001"],[3,"2026-10-01T12:00:03+00:00","lab","Start","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73"},1,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],[4,"2026-10-01T12:00:04+00:00","lab","Connection","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","destinationip":"192.0.2.45","destinationport":"443","initiated":"true"},3,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"],[5,"2026-10-01T12:00:05+00:00","lab","File created/overwritten","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","targetfilename":"C:\\Temp\\sample"},11,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"]],"path":[1,2,3],"branch":[3,4,5],"sensitive":false}</script><script>'use strict';
+</main><script type="application/json" id="data">{"source":"windows.xml","sha256":"1811e5fd9f9d62216526952ef4b6685cfa652c832226f3942b905d3bc3ab5a8c","ignored":0,"findings":[{"rule":"RL01","title":"Outbound connection followed by a file write","reason":"The same process connected to 192.0.2.45 and wrote C:\\Temp\\sample 1 s later. Timing alone cannot establish the file source.","check":"Compare proxy or flow records with the file hash and check whether the file later ran. Updaters commonly match this pattern.","evidence":[4,5],"level":"low","technique":"T1105","story":1,"score":0.5,"first":"2026-10-01T12:00:04+00:00","last":"2026-10-01T12:00:05+00:00","total":2}],"focus":4,"excluded":[],"boundary":"Missing process creation","rows":[[1,"2026-10-01T12:00:01+00:00","lab","Start","explorer.exe",{"image":"C:\\Windows\\explorer.exe","processid":"71"},1,"","00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000000"],[2,"2026-10-01T12:00:02+00:00","lab","Start","sync.exe",{"image":"C:\\Tools\\sync.exe","processid":"72"},1,"","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000001"],[3,"2026-10-01T12:00:03+00:00","lab","Start","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73"},1,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],[4,"2026-10-01T12:00:04+00:00","lab","Connection","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","destinationip":"192.0.2.45","destinationport":"443","initiated":"true"},3,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"],[5,"2026-10-01T12:00:05+00:00","lab","File created/overwritten","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","targetfilename":"C:\\Temp\\sample"},11,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"]],"total":5,"notes":[],"path":[1,2,3],"branch":[3,4,5],"sensitive":false}</script><script>'use strict';
 const $=id=>document.getElementById(id);
 const data=JSON.parse($('data').textContent);
 const events=data.rows.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:a[0]-b[0]);
@@ -86,10 +103,12 @@ function lead(){
   return;
  }
  const first=index.get(h.evidence[0]);
- dest.append(node('div',h.rule+'   /   '+first[2]+'   /   '+first[4],'label'),node('h3',h.title),node('p',h.reason),node('b','Next check'),node('p',h.check));
+ const tags=node('div','','tags');
+ tags.append(node('span',h.level,'level '+h.level),node('span',h.rule+(h.technique?'  ·  '+h.technique:'')+'  ·  '+first[2]+'  ·  '+first[4],'label'));
+ dest.append(tags,node('h3',h.title),node('p',h.reason),node('b','Next check'),node('p',h.check));
  const links=node('div','','links');
  for(const n of h.evidence.slice(0,8))links.append(button('#'+n,()=>jump(n)));
- links.append(button('Show all '+h.evidence.length+' records',()=>{reset();$('scope').value='lead';filter()}));
+ links.append(button(h.total>1?'Show all '+h.total+' records':'Show the record',()=>{reset();$('scope').value='lead';filter()}));
  dest.append(links);
  if($('scope').value==='lead')filter();
 }
@@ -145,6 +164,49 @@ for(const [k,n] of kinds){
  if(!seed)$('path').append(button(k+'  ·  '+n,()=>{reset();$('kind').value=k;filter()}));
 }
 put('limit',live?'Current parent links may reflect reparenting. Start times are approximate.':seed?data.boundary+'. '+(data.excluded.length?'Excluded links: '+data.excluded.map(n=>'#'+n).join(', ')+'. ':'')+'Initial access remains unproven.':'Select a category to filter the timeline.');
+if(data.total>events.length)$('notes').append(node('p','Large capture: this report holds '+events.length.toLocaleString()+' of '+data.total.toLocaleString()+' records, chosen around the leads.'));
+for(const n of data.notes||[])$('notes').append(node('p',n));
+function stories(){
+ const groups=new Map();
+ hits.forEach((h,i)=>{if(!groups.has(h.story))groups.set(h.story,[]);groups.get(h.story).push([h,i])});
+ put('storyCount',groups.size.toLocaleString()+(groups.size>8?' · strongest 8 shown':''));
+ if(!groups.size)$('stories').append(node('p','No check matched. That does not show the machine is clean.'));
+ for(const [n,rows] of [...groups].slice(0,8)){
+  const h=rows[0][0],first=index.get(h.evidence[0]);
+  const card=button('',()=>{pos=rows[0][1];lead();$('lead').scrollIntoView({block:'center'})});
+  card.className='story';
+  const top=node('div','','tags');
+  top.append(node('strong','Story '+n),node('span',first[2]+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
+  const list=node('ul','');
+  for(const [x] of rows.slice(0,6)){const li=node('li','');li.append(node('span',x.level,'level '+x.level),node('span',x.title));list.append(li)}
+  if(rows.length>6)list.append(node('li','and '+(rows.length-6)+' more leads'));
+  card.append(top,list);$('stories').append(card);
+ }
+}
+function strip(){
+ const times=events.map(e=>Date.parse(e[1])),bins=96;
+ let from=times[0],to=times[times.length-1];
+ // A few far-off records would flatten everything else, so zoom to the busy part plus all leads.
+ const led=hits.filter(h=>h.level!=='low').flatMap(h=>[Date.parse(h.first),Date.parse(h.last)]);
+ const near=Math.min(times[Math.floor(times.length*.01)],...led),far=Math.max(times[Math.ceil(times.length*.99)-1],...led);
+ const zoomed=far>near&&(far-near)<(to-from)*.3;
+ if(zoomed){from=near;to=far}
+ const all=Array(bins).fill(0),marked=Array(bins).fill(3),rank={high:0,medium:1,low:2};
+ const slot=t=>to>from?Math.max(0,Math.min(bins-1,Math.floor((t-from)/(to-from)*bins))):0;
+ times.forEach(t=>all[slot(t)]++);
+ for(const h of hits)for(const n of h.evidence){const s=slot(Date.parse(index.get(n)[1]));marked[s]=Math.min(marked[s],rank[h.level])}
+ const most=Math.log(1+Math.max(...all));
+ all.forEach((n,i)=>{
+  const level=['high','medium','low',''][marked[i]];
+  const bar=button('',()=>{reset();const at=filtered.findIndex(e=>slot(Date.parse(e[1]))>=i);if(at>=0){page=Math.floor(at/size);render();$('rows').scrollIntoView({block:'start'})}});
+  bar.className='bin '+level;bar.disabled=!n;
+  bar.style.setProperty('--h',(n?8+92*Math.log(1+n)/most:0)+'%');
+  bar.title=n+' records'+(level?', '+level+' lead':'')+' · '+utc(new Date(from+(to-from)*i/bins).toISOString()).slice(0,19);
+  $('strip').append(bar);
+ });
+ put('span',utc(new Date(from).toISOString()).slice(0,19)+' – '+utc(new Date(to).toISOString()).slice(0,19)+' UTC');
+ put('stripText','Taller means more records. Coloured columns hold a lead. Select a column to go to that time.'+(zoomed?' Records outside this range sit in the first and last column.':''));
+}
 put('digest','SHA-256  '+data.sha256);
 put('note',(data.sensitive?'Sensitive command fields included.':'Command lines omitted.')+' Leads cover the entire capture. The ancestry panel stays on the original focus.');
 $('back').onclick=()=>{pos--;lead()};$('next').onclick=()=>{pos++;lead()};
@@ -157,4 +219,4 @@ $('save').onclick=()=>{
  const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify({source:data.source,sha256:data.sha256,rows},null,2)],{type:'application/json'}));
  link.download='Rootline-marked.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 };
-lead();filter();</script></body></html>
+stories();strip();lead();filter();</script></body></html>

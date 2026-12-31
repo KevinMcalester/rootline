@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('sample.html','utf8');
 const ids=new Map();
 class Element {
- constructor(){this.children=[];this.value='';}
+ constructor(){this.children=[];this.value='';this.style={setProperty(){}};}
  set id(v){ids.set(v,this)}
  append(...items){this.children.push(...items)}
  replaceChildren(...items){this.children=items}
@@ -23,4 +23,6 @@ el('reset').onclick();assert.equal(el('rows').children.length,5);
 el('row4').children.at(-1).onclick();assert.equal(el('save').disabled,false);
 el('scope').value='marks';el('scope').onchange();assert.equal(el('rows').children.length,1);
 el('path').children[0].onclick();assert.equal(el('row1').open,true);
+assert.equal(el('strip').children.length,96);assert.equal(el('stories').children.length,1);
+el('stories').children[0].onclick();assert.equal(el('back').disabled,true);
 console.log('Report contract checks passed');

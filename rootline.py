@@ -1,107 +1,35 @@
 """Rootline • endpoint evidence review."""
 from investigate import analyze, report_html, save
-import native, subprocess
-import argparse, hashlib, html, json, re, sys, uuid
-from datetime import datetime, timezone
+import evidence, native
+import argparse, json, re, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 LOGO = r"""
     o---o
-   /     \   ROOTLINE    0.4
+   /     \   ROOTLINE    0.5
   o---o---o  Process investigation
        \
         o"""
-VERSION = '0.4'
-KINDS = {1:'Start',3:'Connection',5:'Exit',11:'File created/overwritten',
-         12:'Registry object',13:'Registry value',14:'Registry rename',
-         22:'DNS query',23:'File deletion',26:'File deletion'}
-def guid(value):
-    try:
-        g = uuid.UUID(value.strip())
-        if g.int:
-            return str(g)
-    except ValueError:
-        pass
-    return ''
-
+VERSION = '0.5'
 def read(path,year=None,offset=None):
-    raw = Path(path).read_bytes()
-    digest = hashlib.sha256(raw).hexdigest()
-    if str(path).lower().endswith('.evtx'):
-        raw=native.evtx(path)
-        if hashlib.sha256(Path(path).read_bytes()).hexdigest()!=digest:
-            raise ValueError('EVTX changed during export')
-    encoding = 'utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig'
-    # Undecodable bytes are kept visible as \\xNN. Text logs may carry them, event XML may not.
-    data = raw.decode(encoding,'backslashreplace')
-    # A login name can contain "<Event ", so sshd lines never decide the format.
-    if data.lstrip().startswith('{') or not any(
-            re.search(r'<Event(?=[\s>])',s) and not native.LINE.match(s) for s in data.splitlines()):
-        events,ignored=native.ssh(data,year,offset)
-        return events,dict(supported=len(events),ignored=ignored,sha256=digest)
-    raw.decode(encoding)
-    if re.search(r'<!DOCTYPE|<!ENTITY|<!--|<!\[CDATA\[',data,re.I):
-        raise ValueError('Unsupported XML declaration, comment or CDATA')
-    events = {}
-    ignored = 0
-    for i,m in enumerate(re.finditer(r'<Event(?=[\s>])[^>]*>.*?</Event\s*>',data,re.S),1):
-        el = ET.fromstring(m[0])
-        for node in el.iter():
-            node.tag = node.tag.split('}')[-1]
-        system = el.find('System')
-        if system is None:
-            raise ValueError(f'Missing System in event {i}')
-        provider = system.find('Provider')
-        security=provider is not None and provider.get("Name","").lower()=="microsoft-windows-security-auditing"
-        if not security and (provider is None or provider.get('Name','').lower() not in ('linux-sysmon','microsoft-windows-sysmon','sysmon','microsoft-linux-sysmon')):
-            ignored += 1
-            continue
-        kind = int(system.findtext('EventID','0'))
-        if kind not in ((4624,4625,4688) if security else KINDS):
-            ignored += 1
-            continue
-        fields = {}
-        for d in el.findall('EventData/Data'):
-            key = d.get('Name','').lower()
-            if key in fields:
-                raise ValueError(f'Duplicate field in event {i}')
-            fields[key] = d.text or ''
-        host = system.findtext('Computer','').strip().lower()
-        proc = guid(fields.get('processguid',''))
-        if (not security and not proc) or not host:
-            ignored += 1
-            continue
-        t = fields.get('utctime') or next((n.get('SystemTime','') for n in system.findall('TimeCreated')), '')
-        stamp = datetime.fromisoformat(t.replace('Z','+00:00'))
-        stamp = stamp.replace(tzinfo=stamp.tzinfo or timezone.utc).astimezone(timezone.utc)
-        if security:
-            events[i]=native.windows(i,kind,host,stamp.isoformat(),system.findtext('EventRecordID',''),fields)
-            continue
-        events[i] = dict(event=i,id=kind,record=system.findtext('EventRecordID',''),host=host,
-                         time=stamp.isoformat(),kind=KINDS[kind],guid=proc,
-                         parent=guid(fields.get('parentprocessguid','')),fields=fields)
-    if len(events)+ignored != len(re.findall(r'<Event(?=[\s>])',data)):
-        raise ValueError('Incomplete XML event. Check for truncated logs.')
-    if not events:
-        raise ValueError('No supported Security or Sysmon events. Check the provider, host and process identifiers')
-    return events,dict(sha256=digest,ignored=ignored,supported=len(events))
+    return evidence.load(path,year,offset)
 
 def trace(events,index):
     seed = events[index]
     host = seed['host']
-    if seed['kind'].startswith('Login ') or seed['kind']=='Process audit':
+    if seed['kind'].startswith('Login ') or not seed['guid']:
         ids={index}
-        for hit in native.bursts(events):
+        for hit in native.bursts(events) if seed['kind'].startswith('Login ') else ():
             if index in hit['evidence']:
                 ids.update(hit['evidence'])
-        return dict(focus=index,lineage=[],boundary='No process GUID linkage for this evidence type',
+        return dict(focus=index,lineage=[],boundary='This record does not name a process',
                     excluded=[],activity=sorted([events[i] for i in ids],key=lambda e:e['time']))
     starts, exits, children = {}, {}, {}
     for e in events.values():
         if e['host'] != host:
             continue
-        if e['kind']=='Start':
+        if e['kind'] in ('Start','Process audit'):
             starts.setdefault(e['guid'],[]).append(e)
             children.setdefault(e['parent'],[]).append(e)
         if e['kind']=='Exit':
@@ -159,11 +87,55 @@ def trace(events,index):
 def describe(e,commands):
     f = e['fields']
     keys = ['image','user','sourceip','destinationip','destinationport','initiated','queryname',
-            'targetfilename','targetobject','newname','repeats']
+            'targetfilename','targetobject','newname','repeats','targetimage','servicename','taskname','targetusername','sharename','pipename','imageloaded','url','note']
     if commands:
-        keys.append('commandline')
+        keys+=['commandline','imagepath','details']
     return '  '.join([f"#{e['event']}  {e['time']}  {e['host']}  {e['kind']}"]+
                      [k+'='+f[k] for k in keys if f.get(k)])
+
+def notices(report):
+    """What could not be read or looks altered, in plain words."""
+    out=[]
+    for s in report.get('sources',()):
+        if s.get('problem'):
+            out.append(f"{s['name']}: not used. {s['problem']}")
+        if s.get('damaged'):
+            out.append(f"{s['name']}: {s['damaged']} damaged records skipped")
+        if s.get('chunks_changed'):
+            out.append(f"{s['name']}: {s['chunks_changed']} blocks do not match their own checksum. The log was open when copied, damaged or changed")
+        if s.get('gaps'):
+            missing=sum(max(0,b-a-1) for a,b in s['gaps'])
+            out.append(f"{s['name']}: record numbers jump {len(s['gaps'])} times ({missing} numbers missing). Records may have been removed")
+    return out
+
+def overview(report,commands,events,limit=12):
+    lines=[]
+    hits=report['findings']
+    for s in report.get('sources',()):
+        if s['supported'] or len(report['sources'])<10:
+            lines.append(f"{s['name']}  {s['supported']} used / {s['ignored']} skipped  SHA256 {s['sha256']}")
+    lines+=['NOTE  '+n for n in notices(report)]
+    stories={}
+    for h in hits:
+        stories.setdefault(h['story'],[]).append(h)
+    if not hits:
+        return lines+['','No check matched. That does not show the machine is clean. List the records with --events.']
+    count={k:sum(h['level']==k for h in hits) for k in ('high','medium','low')}
+    lines+=['',f"{len(stories)} stories from {len(hits)} leads ({count['high']} high, {count['medium']} medium, {count['low']} low). Strongest first."]
+    for n,rows in list(stories.items())[:limit]:
+        first=events[rows[0]['evidence'][0]]
+        lines+=['',f"STORY {n}  {first['host']}  {rows[0]['first'][:19]} to {rows[0]['last'][:19]} UTC"]
+        for h in rows[:8]:
+            e=events[h['evidence'][0]]
+            more=f" and {len(h['evidence'])-1} more" if len(h['evidence'])>1 else ''
+            lines.append(f"  {h['level'].upper():6} {h['rule']:6} {h['title']}  [{h['technique']}]  #{e['event']}{more}")
+            if commands and e['fields'].get('commandline'):
+                lines.append('         '+e['fields']['commandline'][:300])
+        if len(rows)>8:
+            lines.append(f'  and {len(rows)-8} more leads')
+    if len(stories)>limit:
+        lines+=['',f'{len(stories)-limit} weaker stories not shown. Use --html for all of them.']
+    return lines+['','Follow one with --event NUMBER, or write a report with --html NEWFILE.']
 
 def render(report,commands):
     lines = [f"SHA256 {report['sha256']}",f"{report['supported']} supported / {report['ignored']} ignored"]
@@ -181,18 +153,29 @@ def render(report,commands):
         lines.append('Excluded links to review: '+str(report['excluded']))
     return lines
 
+def sigma_rules(path,level):
+    if not path:
+        return ()
+    import sigma
+    rules,skipped=sigma.load(path,level)
+    print(f'{len(rules)} Sigma rules ready, {sum(skipped.values())} skipped as not supported',file=sys.stderr)
+    return rules
+
 def main():
     if hasattr(sys.stdout,'reconfigure'):
         sys.stdout.reconfigure(errors='backslashreplace')
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('capture',nargs='?')
+    p.add_argument('capture',nargs='*',help='one or more files, or a folder')
     p.add_argument('--version',action='version',version='rootline '+VERSION)
     p.add_argument('--console',action='store_true',help='open the investigation console')
     p.add_argument('--manual',action='store_true',help='print full user manual')
     p.add_argument('--live',type=int,metavar='PID',help='Linux snapshot of current ancestry')
     p.add_argument('--year',type=int,help='Single year for classic SSH syslog')
     p.add_argument('--offset',help='Timezone offset for classic SSH syslog, e.g. --offset=-0600')
-    p.add_argument('--auto',action='store_true',help='trace the first rule match, otherwise list events')
+    p.add_argument('--auto',action='store_true',help='trace the strongest lead')
+    p.add_argument('--events',action='store_true',help='list every supported record')
+    p.add_argument('--sigma',metavar='PATH',help='also run Sigma rules from a file or folder')
+    p.add_argument('--level',choices=('low','medium','high'),default='low',help='hide leads below this level')
     p.add_argument('--event',type=int,help='1-based source ordinal, including ignored events')
     p.add_argument('--commands',action='store_true',help='show potentially sensitive command lines')
     p.add_argument('--html',type=Path,help='create a new offline report')
@@ -206,9 +189,12 @@ def main():
         p.error("Console accepts only a capture and date options")
     if a.console or (len(sys.argv)==1 and sys.stdin.isatty()):
         from console import Console
-        session=Console(sys.modules[__name__],a.year,a.offset)
-        if a.capture:
-            session.onecmd("open "+a.capture)
+        try:
+            session=Console(sys.modules[__name__],a.year,a.offset,sigma_rules(a.sigma,a.level))
+            if a.capture:
+                session.load(*read(a.capture,a.year,a.offset))
+        except (ValueError,OSError,ET.ParseError,OverflowError,TypeError) as err:
+            p.error(ascii(str(err)))
         try:
             session.cmdloop()
         except KeyboardInterrupt:
@@ -224,27 +210,30 @@ def main():
             if not a.capture:
                 p.error('Provide a capture or --live PID')
             events,report = read(a.capture,a.year,a.offset)
-            report.update(source=Path(a.capture).name)
-        report.update(findings=analyze(events))
+        extra=sigma_rules(a.sigma,a.level)
+        order=('low','medium','high')
+        report.update(findings=[h for h in analyze(events,extra) if order.index(h['level'])>=order.index(a.level)])
         if a.auto and a.event is not None:
             p.error('Choose --auto or --event')
         if a.auto and report['findings']:
             hit=report['findings'][0]
             a.event=hit['evidence'][-1 if hit['rule']=='RL04' else 0]
         if a.event is None:
-            report.update(inventory=list(events.values()))
+            if a.events:
+                report.update(inventory=list(events.values()))
         elif a.event in events:
             report.update(trace(events,a.event))
         else:
             p.error('Choose a supported event from the inventory')
-        lines = [re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]', '?',s) for s in render(report,a.commands)]
+        lines = [re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]', '?',s) for s in (overview(report,a.commands,events) if a.event is None and not a.events else render(report,a.commands))]
         if a.html:
+            report['notes']=notices(report)
             content=report_html(report,events,a.commands)
             save(a.html,content)
-        if a.html and not a.json and len(lines)>35:
-            lines=lines[:35]+['Terminal preview limited to 35 lines. Full report: '+ascii(str(a.html))]
+        if a.html and not a.json and len(lines)>60:
+            lines=lines[:60]+['Terminal preview limited to 60 lines. Full report: '+ascii(str(a.html))]
         print(json.dumps(report,indent=2) if a.json else '\n'.join(lines))
-    except (ValueError,OSError,ET.ParseError,subprocess.CalledProcessError,OverflowError,TypeError) as err:
+    except (ValueError,OSError,ET.ParseError,OverflowError,TypeError) as err:
         p.error(ascii(str(err)))
 if __name__=='__main__':
     main()

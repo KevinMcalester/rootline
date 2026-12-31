@@ -5,11 +5,14 @@
 <title>Rootline · Investigation</title><style>@CSS@</style></head>
 <body><header><div class="wrap bar">
 <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 5H21L34 19H6L21 34" fill="none" stroke="#97efbb" stroke-width="3"/><g fill="#97efbb"><circle cx="6" cy="5" r="4"/><circle cx="34" cy="19" r="4"/><circle cx="21" cy="34" r="4"/></g></svg>
-<strong>ROOTLINE</strong><span class="mono">0.4</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
+<strong>ROOTLINE</strong><span class="mono">0.5</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
 <noscript>Open this report locally with JavaScript enabled, or use the CLI for a text summary.</noscript>
 <main class="wrap">
 <div class="intro"><div><div class="label" id="file"></div><h1 id="title">Evidence review</h1><div id="summary"></div></div>
 <div id="stats"></div></div>
+<div id="notes"></div>
+<section id="picture" aria-label="Activity over time"><div class="bar"><h2>When it happened</h2><span class="grow"></span><span id="span" class="mono"></span></div><div id="strip"></div><p id="stripText"></p></section>
+<div class="bar heading"><h2>Stories</h2><span class="grow"></span><span id="storyCount"></span></div><div id="stories"></div>
 <div class="grid"><article><div class="bar"><h2>Review leads</h2><span class="grow"></span><button id="back" aria-label="Previous lead">←</button><span id="position"></span><button id="next" aria-label="Next lead">→</button></div><div id="lead"></div></article>
 <article><h2 id="pathTitle">Recorded ancestry</h2><div id="path"></div><p id="limit"></p></article></div>
 <div class="bar heading"><h2>Evidence timeline</h2><span class="grow"></span><span id="count" aria-live="polite"></span></div>

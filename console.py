@@ -8,12 +8,13 @@ def filename(s):
     return Path(s.strip().strip('"').strip("'")).expanduser()
 
 class Console(cmd.Cmd):
-    intro='Type help for commands. Try demo, leads, use 1, tree, then report case.html.'
+    intro='Type help for commands. Try demo, stories, use 1, tree, then report case.html.'
     prompt='rootline > '
-    def __init__(self,core,year=None,offset=None):
+    def __init__(self,core,year=None,offset=None,extra=()):
         super().__init__()
         self.core=core
         self.year,self.offset=year,offset
+        self.extra=extra
         self.events={}
         self.case={}
         self.focus=None
@@ -28,7 +29,7 @@ class Console(cmd.Cmd):
                 return
             return super().onecmd(line)
         except (ValueError,KeyError,IndexError,OSError,OverflowError,TypeError,
-                self.core.ET.ParseError,self.core.subprocess.CalledProcessError) as exc:
+                self.core.ET.ParseError) as exc:
             print('Could not complete command.',ascii(str(exc)))
     def need(self):
         if not self.events:
@@ -36,7 +37,7 @@ class Console(cmd.Cmd):
     def show(self,e):
         print(re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','?',self.core.describe(e,False)))
     def load(self,events,case):
-        case.update(findings=analyze(events))
+        case.update(findings=analyze(events,self.extra))
         self.events,self.case=events,case
         self.focus=None
         self.matches=[]
@@ -46,10 +47,9 @@ class Console(cmd.Cmd):
         """demo — load a fictional endpoint investigation."""
         self.do_open(str(Path(__file__).with_name('windows.xml')))
     def do_open(self,arg):
-        """open PATH — load XML, EVTX on Windows, SSH log or journal JSON. Spaces are allowed."""
+        """open PATH — load a file or a folder: EVTX, XML, audit.log, SSH log or journal JSON. Spaces are allowed."""
         path=filename(arg)
         ev,case=self.core.read(path,self.year,self.offset)
-        case['source']=path.name
         self.load(ev,case)
     def do_live(self,arg):
         """live PID — take a Linux process ancestry snapshot."""
@@ -60,15 +60,22 @@ class Console(cmd.Cmd):
         self.need()
         print(ascii(self.case['source']),self.case['sha256'])
         print(len(self.events),'records |',self.case['ignored'],'skipped |',len(self.case['findings']),'leads | focus',self.focus or 'none')
+        for n in self.core.notices(self.case):
+            print('NOTE',ascii(n))
     def do_leads(self,arg):
         """leads [page] — list ten leads per page. Use the number on the left with use."""
         self.need()
         first=max(0,int(arg or 1)-1)*10
         hits=self.case['findings']
         for i,h in enumerate(hits[first:first+10],first+1):
-            print(i,h['rule'],h['title'],h['evidence'][:8])
+            print(f"{i:3} story {h['story']:<3} {h['level']:6} {h['rule']} {h['title']}",h['evidence'][:8])
         if first>=len(hits):
             print('No leads on this page. Try events or search.')
+    def do_stories(self,arg):
+        """stories — show leads grouped by what belongs together, strongest first."""
+        self.need()
+        for line in self.core.overview(self.case,False,self.events,8):
+            print(re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','?',line))
     def do_use(self,arg):
         """use NUMBER — explain a lead and select its principal evidence."""
         self.need()
@@ -126,6 +133,7 @@ class Console(cmd.Cmd):
         case=self.case.copy()
         if self.focus:
             case.update(self.selection())
+        case['notes']=self.core.notices(case)
         html=report_html(case,self.events,False)
         save(filename(arg),html)
         print('Report saved.')

@@ -29,10 +29,12 @@ function lead(){
   return;
  }
  const first=index.get(h.evidence[0]);
- dest.append(node('div',h.rule+'   /   '+first[2]+'   /   '+first[4],'label'),node('h3',h.title),node('p',h.reason),node('b','Next check'),node('p',h.check));
+ const tags=node('div','','tags');
+ tags.append(node('span',h.level,'level '+h.level),node('span',h.rule+(h.technique?'  ·  '+h.technique:'')+'  ·  '+first[2]+'  ·  '+first[4],'label'));
+ dest.append(tags,node('h3',h.title),node('p',h.reason),node('b','Next check'),node('p',h.check));
  const links=node('div','','links');
  for(const n of h.evidence.slice(0,8))links.append(button('#'+n,()=>jump(n)));
- links.append(button('Show all '+h.evidence.length+' records',()=>{reset();$('scope').value='lead';filter()}));
+ links.append(button(h.total>1?'Show all '+h.total+' records':'Show the record',()=>{reset();$('scope').value='lead';filter()}));
  dest.append(links);
  if($('scope').value==='lead')filter();
 }
@@ -88,6 +90,49 @@ for(const [k,n] of kinds){
  if(!seed)$('path').append(button(k+'  ·  '+n,()=>{reset();$('kind').value=k;filter()}));
 }
 put('limit',live?'Current parent links may reflect reparenting. Start times are approximate.':seed?data.boundary+'. '+(data.excluded.length?'Excluded links: '+data.excluded.map(n=>'#'+n).join(', ')+'. ':'')+'Initial access remains unproven.':'Select a category to filter the timeline.');
+if(data.total>events.length)$('notes').append(node('p','Large capture: this report holds '+events.length.toLocaleString()+' of '+data.total.toLocaleString()+' records, chosen around the leads.'));
+for(const n of data.notes||[])$('notes').append(node('p',n));
+function stories(){
+ const groups=new Map();
+ hits.forEach((h,i)=>{if(!groups.has(h.story))groups.set(h.story,[]);groups.get(h.story).push([h,i])});
+ put('storyCount',groups.size.toLocaleString()+(groups.size>8?' · strongest 8 shown':''));
+ if(!groups.size)$('stories').append(node('p','No check matched. That does not show the machine is clean.'));
+ for(const [n,rows] of [...groups].slice(0,8)){
+  const h=rows[0][0],first=index.get(h.evidence[0]);
+  const card=button('',()=>{pos=rows[0][1];lead();$('lead').scrollIntoView({block:'center'})});
+  card.className='story';
+  const top=node('div','','tags');
+  top.append(node('strong','Story '+n),node('span',first[2]+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
+  const list=node('ul','');
+  for(const [x] of rows.slice(0,6)){const li=node('li','');li.append(node('span',x.level,'level '+x.level),node('span',x.title));list.append(li)}
+  if(rows.length>6)list.append(node('li','and '+(rows.length-6)+' more leads'));
+  card.append(top,list);$('stories').append(card);
+ }
+}
+function strip(){
+ const times=events.map(e=>Date.parse(e[1])),bins=96;
+ let from=times[0],to=times[times.length-1];
+ // A few far-off records would flatten everything else, so zoom to the busy part plus all leads.
+ const led=hits.filter(h=>h.level!=='low').flatMap(h=>[Date.parse(h.first),Date.parse(h.last)]);
+ const near=Math.min(times[Math.floor(times.length*.01)],...led),far=Math.max(times[Math.ceil(times.length*.99)-1],...led);
+ const zoomed=far>near&&(far-near)<(to-from)*.3;
+ if(zoomed){from=near;to=far}
+ const all=Array(bins).fill(0),marked=Array(bins).fill(3),rank={high:0,medium:1,low:2};
+ const slot=t=>to>from?Math.max(0,Math.min(bins-1,Math.floor((t-from)/(to-from)*bins))):0;
+ times.forEach(t=>all[slot(t)]++);
+ for(const h of hits)for(const n of h.evidence){const s=slot(Date.parse(index.get(n)[1]));marked[s]=Math.min(marked[s],rank[h.level])}
+ const most=Math.log(1+Math.max(...all));
+ all.forEach((n,i)=>{
+  const level=['high','medium','low',''][marked[i]];
+  const bar=button('',()=>{reset();const at=filtered.findIndex(e=>slot(Date.parse(e[1]))>=i);if(at>=0){page=Math.floor(at/size);render();$('rows').scrollIntoView({block:'start'})}});
+  bar.className='bin '+level;bar.disabled=!n;
+  bar.style.setProperty('--h',(n?8+92*Math.log(1+n)/most:0)+'%');
+  bar.title=n+' records'+(level?', '+level+' lead':'')+' · '+utc(new Date(from+(to-from)*i/bins).toISOString()).slice(0,19);
+  $('strip').append(bar);
+ });
+ put('span',utc(new Date(from).toISOString()).slice(0,19)+' – '+utc(new Date(to).toISOString()).slice(0,19)+' UTC');
+ put('stripText','Taller means more records. Coloured columns hold a lead. Select a column to go to that time.'+(zoomed?' Records outside this range sit in the first and last column.':''));
+}
 put('digest','SHA-256  '+data.sha256);
 put('note',(data.sensitive?'Sensitive command fields included.':'Command lines omitted.')+' Leads cover the entire capture. The ancestry panel stays on the original focus.');
 $('back').onclick=()=>{pos--;lead()};$('next').onclick=()=>{pos++;lead()};
@@ -100,4 +145,4 @@ $('save').onclick=()=>{
  const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify({source:data.source,sha256:data.sha256,rows},null,2)],{type:'application/json'}));
  link.download='Rootline-marked.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 };
-lead();filter();
+stories();strip();lead();filter();

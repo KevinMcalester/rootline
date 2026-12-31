@@ -1,5 +1,5 @@
 """Read-only native sources. A snapshot is current state, never historical audit data."""
-import hashlib, ipaddress, json, os, re, socket, subprocess, sys
+import hashlib, ipaddress, json, os, re, socket, sys
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,19 +9,10 @@ def stamp(seconds):
 
 def auth(i,host,t,user,ip,ok,channel,record='',domain='',mode='ssh'):
     return dict(event=i,host=host.lower(),time=t,kind='Login accepted' if ok else 'Login failed',
-                guid=f'auth:{i}',parent='',id=(4624 if ok else 4625) if channel=='Security' else 'SSH',
+                guid=f'auth:{i}',parent='',product='windows' if channel=='Security' else 'linux',
+                channel='security' if channel=='Security' else 'auditd' if channel=='auditd' else 'sshd',id=(4624 if ok else 4625) if channel=='Security' else 'SSH',
                 record=record,fields=dict(user=user,sourceip=ip,domain=domain,logontype=mode,
                 image='sshd' if channel!='Security' else 'Windows logon',channel=channel))
-
-def windows(i,kind,host,t,record,f):
-    if kind==4688:
-        f.update(image=f.get('newprocessname',''),parentimage=f.get('parentprocessname',''),
-                 creatorpid=f.get('processid',''),processid=f.get('newprocessid',''),
-                 user=f.get('subjectusername',''),channel='Security')
-        return dict(event=i,host=host,time=t,kind='Process audit',guid=f'audit:{i}',
-                    parent='',id=kind,record=record,fields=f)
-    return auth(i,host,t,f.get('targetusername',''),f.get('ipaddress',''),kind==4624,
-                'Security',record,f.get('targetdomainname',''),f.get('logontype',''))
 
 SSHD=('sshd','sshd-session','sshd-auth')
 # The date is matched strictly so text inside another program's message cannot pose as an sshd line.
@@ -132,23 +123,12 @@ def snapshot(pid):
         if stat(n)!=state:
             raise ValueError('Process changed during collection, retry')
         parent,tick,name=state
-        events[i]=dict(event=i,id='procfs',record=str(n),host=host,time=stamp(epoch+tick/hz),
+        events[i]=dict(event=i,id='procfs',record=str(n),product='linux',channel='procfs',host=host,time=stamp(epoch+tick/hz),
               kind='Start',guid=f'{boot}:{n}:{tick}',
               parent=f'{boot}:{parent}:{rows[parent][1]}' if parent in rows else '',
               fields=dict(image=name,processid=str(n),channel='procfs snapshot'))
     digest=hashlib.sha256(json.dumps(events,sort_keys=True).encode()).hexdigest()
     return events,dict(supported=len(events),ignored=0,sha256=digest,source='Live Linux snapshot • current parents only')
-
-def evtx(path):
-    if sys.platform!='win32':
-        raise ValueError('EVTX requires Windows. Export XML with Get-WinEvent on the source first.')
-    code="""$ErrorActionPreference='Stop'
-[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-Get-WinEvent -Path ([System.Management.Automation.WildcardPattern]::Escape($env:ROOTLINE_INPUT)) -Oldest | ForEach-Object { $_.ToXml() }"""
-    exe=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    result=subprocess.run([str(exe),'-NoProfile','-NonInteractive','-Command',code],
-          env=dict(os.environ,ROOTLINE_INPUT=str(Path(path).resolve())),stdout=subprocess.PIPE,check=True)
-    return result.stdout
 
 def pairs(events):
     """Possible independent observations, never identity edges."""

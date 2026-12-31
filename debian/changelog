@@ -1,4 +1,4 @@
-rootline (0.4-0kali1) kali-dev; urgency=medium
+rootline (0.5-0kali1) kali-dev; urgency=medium
 
   * Initial packaging.
 

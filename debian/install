@@ -1,6 +1,11 @@
 rootline usr/share/rootline
 rootline.py usr/share/rootline
 native.py usr/share/rootline
+evtx.py usr/share/rootline
+evidence.py usr/share/rootline
+audit.py usr/share/rootline
+rules.py usr/share/rootline
+sigma.py usr/share/rootline
 investigate.py usr/share/rootline
 console.py usr/share/rootline
 ui usr/share/rootline
