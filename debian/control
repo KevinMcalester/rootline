@@ -3,7 +3,7 @@ Section: utils
 Priority: optional
 Maintainer: KevinMcalester <206290634+KevinMcalester@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.11)
-Standards-Version: 4.7.0
+Standards-Version: 4.7.4
 Rules-Requires-Root: no
 Homepage: https://github.com/KevinMcalester/rootline
 Vcs-Git: https://github.com/KevinMcalester/rootline.git
