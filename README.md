@@ -70,18 +70,21 @@ lists them. `--sigma` adds rules from [SigmaHQ](https://github.com/SigmaHQ/sigma
 
 ## How good is it?
 
-Tested on 278 public attack recordings and four clean machines.
+Version 0.7 had a blind test. Two public sets of attack recordings were split in two
+before anything was opened. One half was used to improve the checks, the other was
+run once afterwards.
 
-| | 0.5 | 0.6 |
-|---|---|---|
-| Recordings studied while writing the checks, medium or high lead | 86 of 121 | 88 of 121 |
-| The other recordings, medium or high lead | 78 of 157 | **84 of 157** |
-| Clean machines, medium or high leads in 1.49 million records | 94 | **53** |
+| Medium or high lead | 0.7 |
+|---|---|
+| **Event logs never seen before** | **69 of 146** |
+| The same logs, with Sigma rules added | 82 of 146 |
+| **JSON exports never seen before** | **43 of 61** |
+| Event logs used while improving the checks | 104 of 144 |
+| Four clean machines, leads in 1.49 million records | 54 |
 
-The 157 were a blind test for 0.5. For 0.6 their contents were still not looked at,
-but their total was seen more than once, so 84 is no longer a blind result. All four
-clean machines were used to quiet the checks. Expect more false alarms on yours.
-With Sigma rules added, 0.5 found 122 of the 157.
+On its own it misses about half of what it has not seen. Many of these recordings hold
+one ordinary action, such as a single login. The clean machines were used to quiet the
+checks, so expect more false alarms on yours.
 
 So use it with Sigma rules, and never read "no leads" as "clean". Details, and
 what was seen while writing which check, are in [RESEARCH.md](RESEARCH.md).

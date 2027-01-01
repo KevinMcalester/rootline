@@ -40,6 +40,42 @@ host and distribution evidence. Neither historical incident was replayed.
 
 ## Version 0.7: what is measured and what is not
 
+### A new blind test
+
+Two public sets that no earlier version had seen were split in two by a hash of each
+file name before anything was opened: [EVTX-to-MITRE-Attack](https://github.com/mdecrevoisier/EVTX-to-MITRE-Attack)
+(290 event logs) and [Security-Datasets](https://github.com/OTRF/Security-Datasets)
+(JSON exports). One half was used to improve the checks. Then the code was fixed, and
+the other half was run once. Which of those recordings were missed was not looked at.
+
+| Medium or high lead | 0.7 before this work | 0.7 |
+|---|---:|---:|
+| Event logs, open half | 58 of 144 | 104 of 144 |
+| **Event logs, sealed half** | **55 of 146** | **69 of 146** |
+| Event logs, sealed half, with Sigma rules | | 82 of 146 |
+| JSON exports, open half | 0 of 72 | 53 of 72 |
+| **JSON exports, sealed half** | **0 of 61** | **43 of 61** |
+| JSON exports, sealed half, with Sigma rules | | 48 of 61 |
+| Clean machines, leads in 1.49 million records | 54 | 54 |
+
+The open half went from 40% to 72%, the sealed half from 38% to 47%. The difference is
+what tuning on known recordings is worth, and the lower number is the honest one.
+20 of the 146 sealed logs hold no record type that Rootline knows.
+
+Three things came out of it:
+
+* **Records without a template were thrown away.** Some Windows exports write them.
+  Rootline called every record in 8 of 144 good files damaged. 0.6 does this too.
+* **Windows events saved as JSON could not be read at all.**
+* **A command tool set as debugger of a login screen helper counted as normal**, since
+  it sits in the Windows folder.
+
+What stays missed is mostly one ordinary action, such as a single login or one lookup
+of a group. These recordings are short and made on purpose, so the share found in a
+real case will differ.
+
+### The older recordings
+
 On the same recordings the totals did not move: 88 of 121 and 84 of 157. The clean
 machines gave one medium lead more, 8 high and 46 medium. What is new helps in
 cases these short recordings do not contain.
@@ -226,6 +262,11 @@ The replay and speed figures above were measured with 0.3.
 
 ## Changes in 0.7
 
+* Reads Windows events saved as JSON by Winlogbeat, NXLog, evtx_dump, Velociraptor
+  and Azure Monitor.
+* Records that an export wrote without a template were counted as damaged. Fixed.
+* 20 more checks: directory changes, fake domain controllers, certificate rights,
+  database audit, mail server add-ons, name server settings, taken over sessions.
 * Compare a case with logs known to be good.
 * Activity that moves between machines becomes one story.
 * A lead for many small oddities in one process tree.
