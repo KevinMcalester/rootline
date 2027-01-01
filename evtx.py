@@ -238,6 +238,7 @@ def spend(left,letters):
 
 def build(items,values,parent,left):
     """Append compiled items to an element. left holds how many nodes and letters may still be added."""
+    lone=lambda inner:inner[0] if len(inner)==1 and isinstance(inner[0],tuple) and inner[0][0]=='sub' else None
     for item in items:
         spend(left,0)
         if isinstance(item,str):
@@ -253,13 +254,14 @@ def build(items,values,parent,left):
             build(item[1],item[2],parent,left)
         else:
             _,name,attrs,inner=item
-            if len(inner)==1 and inner[0][0]=='sub' and inner[0][2] and inner[0][1]<len(values) and values[inner[0][1]][0]==0:
+            only=lone(inner)
+            if only and only[2] and only[1]<len(values) and values[only[1]][0]==0:
                 continue
             # An array fills one element per entry.
             many=None
-            if len(inner)==1 and inner[0][0]=='sub' and inner[0][1]<len(values):
-                v=values[inner[0][1]][1]
-                many=v if values[inner[0][1]][0]!='xml' and isinstance(v,list) else None
+            if only and only[1]<len(values):
+                v=values[only[1]][1]
+                many=v if values[only[1]][0]!='xml' and isinstance(v,list) else None
             for one in many if many is not None else (None,):
                 spend(left,len(name))
                 el=ET.SubElement(parent,name.split(':')[-1])

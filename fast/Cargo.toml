@@ -1,0 +1,12 @@
+[package]
+name = "rootline-fast"
+version = "0.6.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Optional fast reader of Windows event logs for Rootline"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true

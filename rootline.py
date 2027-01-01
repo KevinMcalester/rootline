@@ -2,18 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Rootline • endpoint evidence review."""
 from investigate import analyze, report_html, save
-import evidence, native
+import evidence, hunts, native, query
 import argparse, json, re, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 LOGO = r"""
     o---o
-   /     \   ROOTLINE    0.5
+   /     \   ROOTLINE    0.6
   o---o---o  Process investigation
        \
         o"""
-VERSION = '0.5'
+VERSION = '0.6'
 def read(path,year=None,offset=None):
     return evidence.load(path,year,offset)
 
@@ -89,7 +89,7 @@ def trace(events,index):
 def describe(e,commands):
     f = e['fields']
     keys = ['image','user','sourceip','destinationip','destinationport','initiated','queryname',
-            'targetfilename','targetobject','newname','repeats','targetimage','servicename','taskname','targetusername','sharename','pipename','imageloaded','url','note']
+            'targetfilename','targetobject','newname','repeats','targetimage','servicename','taskname','targetusername','sharename','pipename','imageloaded','method','url','status','oldtime','newtime','deviceid','rulename','destinationhost','note']
     if commands:
         keys+=['commandline','imagepath','details']
     return '  '.join([f"#{e['event']}  {e['time']}  {e['host']}  {e['kind']}"]+
@@ -165,7 +165,10 @@ def checks():
          'RL04':('Login accepted after repeated failures','Three or more failures, then a success, within five minutes.')}
     rows=[(k,OLD[k]['level'],OLD[k]['technique'],*v) for k,v in old.items()]
     rows+=[(r['id'],r['level'],r['technique'],r['title'],r['why']) for r in rules.RULES]
-    rows+=[('RL29','high','T1110.003','One source tried many accounts','Six or more accounts failed from one address within ten minutes.'),
+    import rules_more
+    rows+=[(s['id'],s['level'],s['technique'],s['title'],s['why']) for s in rules_more.SEQUENCES]
+    rows+=[('RL70','high','-','Entry from your indicator list seen','Only with --indicators. An address, name or hash from your own list appears in a record.'),
+           ('RL29','high','T1110.003','One source tried many accounts','Six or more accounts failed from one address within ten minutes.'),
            ('RL30','medium','T1110.001','Many failed logins from one source','Ten or more failures from one address within ten minutes.'),
            ('RL34','medium','T1082','Several look-around commands in a row','Four or more different commands about the system from one parent within five minutes.')]
     return sorted(rows)
@@ -178,12 +181,59 @@ def sigma_rules(path,level):
     print(f'{len(rules)} Sigma rules ready, {sum(skipped.values())} skipped as not supported',file=sys.stderr)
     return rules
 
+def zone(text):
+    from datetime import timedelta, timezone
+    m=re.fullmatch(r'([+-])(\d\d):?(\d\d)',text or '+0000')
+    if not m or int(m[2])>14 or int(m[3])>59:
+        raise ValueError('Write the zone as +0100 or -0600')
+    return timezone((1 if m[1]=='+' else -1)*timedelta(hours=int(m[2]),minutes=int(m[3])))
+
+def period(report,rows,a):
+    """Limit leads and searched records to --from and --to. Parents from before stay available to trace."""
+    begin=query.moment(a.since).astimezone(evidence.timezone.utc).isoformat() if a.since else ''
+    end=query.moment(a.until).astimezone(evidence.timezone.utc).isoformat() if a.until else '~'
+    if begin>=end:
+        raise ValueError('--from must be earlier than --to')
+    report['findings']=[h for h in report['findings'] if h['last']>=begin and h['first']<end]
+    return [e for e in rows if begin<=e['time']<end]
+
+def answer(a,events,report,rows):
+    """Run --search or --hunt and return the text to print."""
+    case=query.Case(events,report['findings'],zone(a.zone))
+    show=lambda e:describe(e,a.commands)
+    if a.hunt and a.hunt.lower()=='all':
+        if a.csv or a.json:
+            raise ValueError('Choose one hunt for --csv or --json')
+        out=[]
+        for name,h in hunts.HUNTS.items():
+            result=hunts.run(case,name,rows)
+            if result.rows:
+                out+=['',f"{name.upper()}  {h['title']} ({len(result.rows)})",h['look']]+['  '+s for s in query.lines(result,None,case,show,5)[:6]]
+        return '\n'.join(out+['','Hunts that found nothing are not shown. Use --hunt NAME for a full list.'])
+    result,shown=(hunts.run(case,a.hunt,rows),None) if a.hunt else query.run(case,a.search,rows)
+    names,cells=query.table(result,shown,case,a.commands)
+    if a.csv:
+        save(a.csv,query.to_csv(names,cells))
+        return f'{len(cells)} rows written to {ascii(str(a.csv))}'
+    if a.json:
+        return json.dumps([dict(zip(names,r)) for r in cells],indent=2)
+    head=[hunts.HUNTS[a.hunt.lower()]['title'],hunts.HUNTS[a.hunt.lower()]['look'],''] if a.hunt else []
+    return '\n'.join(head+query.lines(result,shown,case,show))
+
 def main():
     if hasattr(sys.stdout,'reconfigure'):
         sys.stdout.reconfigure(errors='backslashreplace')
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('capture',nargs='*',help='one or more files, or a folder')
     p.add_argument('--version',action='version',version='rootline '+VERSION)
+    p.add_argument('--search',metavar='QUERY',help='find, count and rank records, e.g. "kind=Connection | rare name,dst"')
+    p.add_argument('--hunt',metavar='NAME',help='run a ready-made search, or all of them with: all')
+    p.add_argument('--hunts',action='store_true',help='list the ready-made searches')
+    p.add_argument('--indicators',metavar='FILE',help='report records that contain an address, name or hash from your list')
+    p.add_argument('--from',dest='since',metavar='TIME',help='only leads and search results from this time on (UTC)')
+    p.add_argument('--to',dest='until',metavar='TIME',help='only leads and search results before this time (UTC)')
+    p.add_argument('--zone',help='your timezone for hour and day in searches, e.g. --zone=-0600')
+    p.add_argument('--csv',type=Path,metavar='NEWFILE',help='write search or hunt results for a spreadsheet')
     p.add_argument('--console',action='store_true',help='open the investigation console')
     p.add_argument('--manual',action='store_true',help='print full user manual')
     p.add_argument('--checks',action='store_true',help='list the built-in checks')
@@ -207,12 +257,23 @@ def main():
         for r in checks():
             print(f'{r[0]}  {r[1]:6}  {r[2]:9}  {r[3]}')
         return
+    if a.hunts:
+        for name,h in hunts.HUNTS.items():
+            print(f"{name:16} {h['title']}")
+        return
+    asking=a.search is not None or a.hunt is not None
+    if asking and (a.console or a.html or a.auto or a.event is not None or a.events or a.live is not None or a.search is not None and a.hunt is not None):
+        p.error('Use --search or --hunt with captures only, one at a time')
+    if a.csv and not asking:
+        p.error('--csv needs --search or --hunt')
     if a.console and (a.html or a.json or a.live is not None or a.event is not None or a.auto or a.commands):
         p.error("Console accepts only a capture and date options")
     if a.console or (len(sys.argv)==1 and sys.stdin.isatty()):
         from console import Console
         try:
             session=Console(sys.modules[__name__],a.year,a.offset,sigma_rules(a.sigma,a.level))
+            session.zone=zone(a.zone)
+            session.indicators=hunts.Indicators(a.indicators) if a.indicators else None
             if a.capture:
                 session.load(*read(a.capture,a.year,a.offset))
         except (ValueError,OSError,ET.ParseError,OverflowError,TypeError) as err:
@@ -234,7 +295,11 @@ def main():
             events,report = read(a.capture,a.year,a.offset)
         extra=sigma_rules(a.sigma,a.level)
         order=('low','medium','high')
-        report.update(findings=[h for h in analyze(events,extra) if order.index(h['level'])>=order.index(a.level)])
+        report.update(findings=[h for h in analyze(events,extra,hunts.Indicators(a.indicators) if a.indicators else None) if order.index(h['level'])>=order.index(a.level)])
+        rows=period(report,list(events.values()),a)
+        if asking:
+            print(answer(a,events,report,rows))
+            return
         if a.auto and a.event is not None:
             p.error('Choose --auto or --event')
         if a.auto and report['findings']:
@@ -242,7 +307,7 @@ def main():
             a.event=hit['evidence'][-1 if hit['rule']=='RL04' else 0]
         if a.event is None:
             if a.events:
-                report.update(inventory=list(events.values()))
+                report.update(inventory=rows)
         elif a.event in events:
             report.update(trace(events,a.event))
         else:

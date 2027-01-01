@@ -154,7 +154,10 @@ def _(v): return v.name in OWN and '\\' in v.path and not re.search(r'\\(?:syste
 def _(v): return v.win and re.search(r'\\users\\public\\|\\perflogs\\|\\\$recycle\.bin\\|\\windows\\(?:temp|tasks|debug|fonts|help)\\[^\\]+$|\\appdata\\local\\temp\\[^\\]+$|^c:\\(?:programdata|temp|tmp)\\[^\\]+$|\\users\\[^\\]+\\(?:downloads|desktop|music|pictures)\\[^\\]+$',v.path)
 
 ODD=rx(r'%comspec%|\bcmd(?:\.exe)?"? /|powershell|\\\\127\.0\.0\.1|admin\$|\\\\\.\\pipe|mshta|regsvr32|\\users\\|\\temp\\|\\programdata\\[^\\]+$|^%systemroot%\\[a-z]{8}\.exe$|psexesvc|\bpaexec|winexesvc|remcom')
-def oddservice(v): return ODD(v.get('imagepath')) or ODD(v.get('servicename'))
+def oddservice(v):
+    # For an installed program the folder counts, not the files it is told to use.
+    path=re.sub(r'^("c:\\program files[^"]+").*',r'\1',v.get('imagepath'),flags=re.I)
+    return ODD(path) or ODD(v.get('servicename'))
 
 @rule('RL20',HIGH,'T1543.003','Service installed with an unusual command',
       'The new service runs a shell, a pipe, a remote share or a program in a user folder.',
@@ -407,7 +410,7 @@ def _(v): return v.name in ('wscript.exe','cscript.exe','mshta.exe') and re.sear
 @rule('RL64',MEDIUM,'T1197','Background transfer from an unusual address',
       'The Windows transfer service fetched something from an address that is not a large software supplier.',
       'Check the address and the file it saved.',{'Background transfer'})
-def _(v): return v.get('url') and not re.search(r'^https?://[^/]*\.?(?:microsoft|windowsupdate|live|msedge|office|office365|azureedge|akamaized|google|googleapis|gvt1|mozilla|adobe|dell|hp|lenovo|intel|nvidia|[a-z0-9]+\.windows)\.(?:com|net)(?::\d+)?/',v.get('url').lower())
+def _(v): return v.get('url') and not re.search(r'^https?://[^/]*\.?(?:microsoft|windowsupdate|live|msedge|office|office365|azureedge|akamaized|google|googleapis|gvt1|mozilla|adobe|dell|hp|lenovo|intel|nvidia|[a-z0-9]+\.windows)\.(?:com|net)(?::\d+)?/|^https?://oneclient\.sfx\.ms/',v.get('url').lower())
 
 @rule('RL65',HIGH,'T1505.001','Database command feature switched on',
       'This setting lets the database run system commands.',
@@ -562,11 +565,12 @@ def scan(events,extra=()):
             starts.append(v)
         for r in rules:
             if r['test'](v):
-                about=v.path or v.get('servicename') or v.get('taskname') or v.get('targetusername') or v.get('user')
+                about=v.get('sourceip') if e['channel']=='web' else v.path or v.get('servicename') or v.get('taskname') or v.get('targetusername') or v.get('user')
                 detail=v.cmd or next((v.f[k] for k in ('targetobject','targetfilename','targetimage','sharename') if v.f.get(k)),'')
                 key=r['id'],e['host'],about.lower(),detail.lower()
                 if key in grouped:
                     grouped[key]['evidence'].append(e['event'])
                 else:
                     grouped[key]=dict(rule=r['id'],level=r['level'],technique=r['technique'],title=r['title'],reason=r['why'],check=r['check'],evidence=[e['event']])
-    return [*grouped.values(),*discovery(starts),*logins(events)]
+    import rules_more
+    return [*grouped.values(),*discovery(starts),*logins(events),*rules_more.sequences(events)]

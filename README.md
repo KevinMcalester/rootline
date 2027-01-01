@@ -31,18 +31,33 @@ At the prompt, try the built-in fictional case:
     python3 rootline.py logs/ --sigma sigma/rules            add community rules
     python3 rootline.py --live $$                            a running Linux process
 
+## Ask your own questions
+
+    python3 rootline.py logs/ --search "kind=Connection dst=public | rare name,dst"
+    python3 rootline.py logs/ --search "name=powershell.exe cmd:http | around 5m"
+    python3 rootline.py logs/ --hunt beacons                 steady contact with one place
+    python3 rootline.py logs/ --hunt all                     every ready-made search
+    python3 rootline.py logs/ --indicators list.txt          your own addresses, names, hashes
+    python3 rootline.py logs/ --search "* | count account" --csv accounts.csv
+
+A search can filter, count, find the rarest, follow parents and children, show what
+happened around a record and find quiet gaps. 27 searches are ready to use, among
+them rare programs, logins between machines, odd hours and random-looking names.
+`--hunts` lists them.
+
 | It reads | From |
 |---|---|
-| Windows event logs (`.evtx`) on any system, or exported XML | Sysmon, Security, System, PowerShell, Defender, Task Scheduler, WMI, Remote Desktop, BITS, SQL Server |
+| Windows event logs (`.evtx`) on any system, or exported XML | Sysmon, Security, System, PowerShell, Defender, Firewall, AppLocker, DNS, Task Scheduler, WMI, Remote Desktop, BITS, USB, SQL Server |
 | Linux audit logs (`audit.log`) | Commands with their arguments, connections, files, logins, accounts |
-| Sysmon for Linux, OpenSSH logs, journal JSON | Processes and logins |
+| Sysmon for Linux, `auth.log`, journal JSON | Processes, logins, sudo, accounts, cron |
+| Web server logs | Apache, Nginx, IIS |
 
 It also says when a log looks wrong: damaged records, blocks that do not match
 their own checksum, and jumps in the record numbers.
 
 ## What it looks for
 
-58 built-in checks, from "Office started a command tool" to "backups deleted".
+118 built-in checks, from "Office started a command tool" to "backups deleted".
 Each has a level, a [MITRE ATT&CK](https://attack.mitre.org/) technique, the
 reason it fired, a harmless explanation and what to check next. `--checks`
 lists them. `--sigma` adds rules from [SigmaHQ](https://github.com/SigmaHQ/sigma)
@@ -50,18 +65,18 @@ lists them. `--sigma` adds rules from [SigmaHQ](https://github.com/SigmaHQ/sigma
 
 ## How good is it?
 
-Tested on public recordings. 157 of the 278 attack recordings were set aside and
-used once, after the checks were finished.
+Tested on 278 public attack recordings and four clean machines.
 
-| | Medium or high lead |
-|---|---|
-| Attack recordings studied while writing the checks | 86 of 121 |
-| Attack recordings never looked at | **78 of 157** |
-| The same 157 with Sigma rules added | **122 of 157** |
+| | 0.5 | 0.6 |
+|---|---|---|
+| Recordings studied while writing the checks, medium or high lead | 86 of 121 | 88 of 121 |
+| The other recordings, medium or high lead | 78 of 157 | **84 of 157** |
+| Clean machines, medium or high leads in 1.49 million records | 94 | **53** |
 
-On two clean machines held back in the same way it raised 2 high leads in 126,845
-records (Windows 7) and 13 in 432,517 (a server being set up). Mistakes found there
-were then fixed, which brought the server down to 2.
+The 157 were a blind test for 0.5. For 0.6 their contents were still not looked at,
+but their total was seen more than once, so 84 is no longer a blind result. All four
+clean machines were used to quiet the checks. Expect more false alarms on yours.
+With Sigma rules added, 0.5 found 122 of the 157.
 
 So use it with Sigma rules, and never read "no leads" as "clean". Details, and
 what was seen while writing which check, are in [RESEARCH.md](RESEARCH.md).
@@ -73,6 +88,7 @@ and host names. Keep them private.
 
 * [MANUAL.md](MANUAL.md): every command, how to collect evidence, limits
 * [RESEARCH.md](RESEARCH.md): design notes, tests, speed and known errors
+* `fast/`: optional Rust part that reads large logs about twice as fast, with the same answers
 * `debian/`: files to build a package for Kali or Debian
 * Tests: `python3 -m unittest`
 

@@ -1,3 +1,9 @@
+rootline (0.6-0kali1) kali-dev; urgency=medium
+
+  * New release. Searches, indicator lists, web server logs and more checks.
+
+ -- KevinMcalester <206290634+KevinMcalester@users.noreply.github.com>  Fri, 01 Jan 2027 03:00:00 -0600
+
 rootline (0.5-0kali1) kali-dev; urgency=medium
 
   * Initial packaging.

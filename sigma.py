@@ -15,10 +15,13 @@ CATEGORY={
  'registry_event':{'Registry object','Registry value','Registry rename'},'image_load':{'Library loaded'},'process_access':{'Process opened'},
  'create_remote_thread':{'Remote thread'},'driver_load':{'Driver loaded'},'pipe_created':{'Pipe created','Pipe connected'},
  'wmi_event':{'WMI filter','WMI consumer','WMI binding'},'create_stream_hash':{'File stream'},'ps_script':{'Script text'},
- 'ps_module':{'Script command'},'process_tampering':{'Process changed'},'raw_access_thread':{'Raw disk read'}}
+ 'ps_module':{'Script command'},'ps_classic_start':{'Script engine started'},'webserver':{'Web request'},
+ 'process_tampering':{'Process changed'},'raw_access_thread':{'Raw disk read'}}
 SERVICE={'security':('security','eventlog'),'system':('system','eventlog'),'powershell':('powershell',),'sysmon':('sysmon',),
          'windefend':('windefend',),'taskscheduler':('taskscheduler',),'bits-client':('bits',),'wmi':('wmi',),
-         'terminalservices-localsessionmanager':('rdp',)}
+         'terminalservices-localsessionmanager':('rdp',),'applocker':('applocker',),'firewall-as':('firewall',),
+         'codeintegrity-operational':('codeintegrity',),'dns-client':('dns-client',),'printservice-admin':('printservice',),
+         'printservice-operational':('printservice',),'driver-framework':('usb',)}
 LEVEL={'critical':'high','high':'high','medium':'medium','low':'low','informational':'low'}
 
 class Unsupported(ValueError):
@@ -40,13 +43,67 @@ def glob(s):
         i+=1
     return ''.join(out)
 
+# Names used by web server rules, and what they are called here.
+WEBNAMES={'cs-method':'method','cs-uri-stem':'page','cs-uri-query':'url','c-uri':'url','c-uri-query':'url','cs-uri':'url','sc-status':'status','c-ip':'sourceip',
+          'cs-user-agent':'useragent','c-useragent':'useragent','cs-referer':'referer','cs-username':'user'}
+def literal(s):
+    """The text itself when it has no live wildcard, else None."""
+    out=[]
+    i=0
+    while i<len(s):
+        c=s[i]
+        if c=='\\' and i+1<len(s) and s[i+1] in '*?\\':
+            i+=1
+            c=s[i]
+        elif c in '*?':
+            return None
+        out.append(c)
+        i+=1
+    return ''.join(out)
+
+LOWER={}
+def low(s):
+    """Lower case, remembered. The same paths and commands are compared thousands of times."""
+    t=LOWER.get(s)
+    if t is None:
+        if len(LOWER)>20000:
+            LOWER.clear()
+        t=LOWER[s]=s.lower()
+    return t
+
+def words(texts,mod,fold):
+    """Test for plain texts. Much faster than one large pattern, which stays for texts with wildcards."""
+    plain=[t for t in map(literal,texts) if t is not None]
+    live=[t for t in texts if literal(t) is None]
+    plain=tuple(dict.fromkeys(t.lower() if fold else t for t in plain))
+    if mod=='startswith':
+        quick=lambda s:s.startswith(plain)
+    elif mod=='endswith':
+        quick=lambda s:s.endswith(plain)
+    elif mod=='contains':
+        quick=lambda s:any(t in s for t in plain)
+        if len(plain)==1:
+            only=plain[0]
+            quick=lambda s:only in s
+    else:
+        same=frozenset(plain)
+        quick=lambda s:s in same
+    if not live:
+        return (lambda s:quick(low(s))) if fold else quick
+    parts=[('' if mod in ('startswith','') else '.*')+glob(t)+('' if mod in ('endswith','') else '.*') for t in live]
+    slow=re.compile('|'.join('(?:'+p+')' for p in parts),re.S|(re.I if fold else 0)).fullmatch
+    return lambda s:bool(plain) and quick(low(s) if fold else s) or bool(slow(s))
+
 def field(name):
     name=name.lower()
+    name=WEBNAMES.get(name,name)
     if name=='eventid':
         return lambda e:str(e['id'])
     if name=='computer':
         return lambda e:e['host']
-    if name=='provider_name' or name=='channel':
+    if name=='provider_name':
+        return lambda e:e.get('provider','')
+    if name=='channel':
         raise Unsupported('field '+name)
     return lambda e:e['fields'].get(name)
 
@@ -120,16 +177,17 @@ def test(key,value):
     if len(mods)>1 or mods and mods[0] not in ('contains','startswith','endswith'):
         raise Unsupported('modifier '+'|'.join(mods))
     mod=mods[0] if mods else ''
-    parts=[('' if mod in ('startswith','') else '.*')+glob(t)+('' if mod in ('endswith','') else '.*') for t in texts if t or mod==''and not empty]
+    texts=[t for t in texts if t or mod=='' and not empty]
+    fold=bool(flags&re.I)
     if every:
-        exprs=[re.compile(p,flags) for p in parts]
-        return lambda e:(lambda s:s is not None and all(x.fullmatch(s) for x in exprs))(get(e))
-    whole=re.compile('|'.join('(?:'+p+')' for p in parts),flags) if parts else None
+        tests=[words([t],mod,fold) for t in texts]
+        return lambda e:(lambda s:s is not None and all(x(s) for x in tests))(get(e))
+    found=words(texts,mod,fold) if texts else None
     def match(e):
         s=get(e)
         if s is None or s=='':
             return empty
-        return bool(whole and whole.fullmatch(s))
+        return bool(found and found(str(s)))
     return match
 
 def selection(body):
@@ -203,9 +261,11 @@ def compile_rule(doc):
     if 'correlation' in doc or not detection:
         raise Unsupported('correlation or empty rule')
     product=(source.get('product') or '').lower()
-    if product not in ('windows','linux',''):
-        raise Unsupported('product '+product)
     category,service=source.get('category'),source.get('service')
+    if category=='webserver':
+        product='web'
+    if product not in ('windows','linux','','web'):
+        raise Unsupported('product '+product)
     if category:
         if category not in CATEGORY:
             raise Unsupported('category '+str(category))

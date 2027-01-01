@@ -6,6 +6,10 @@ evidence.py usr/share/rootline
 audit.py usr/share/rootline
 rules.py usr/share/rootline
 sigma.py usr/share/rootline
+rules_more.py usr/share/rootline
+query.py usr/share/rootline
+hunts.py usr/share/rootline
+textlogs.py usr/share/rootline
 investigate.py usr/share/rootline
 console.py usr/share/rootline
 ui usr/share/rootline

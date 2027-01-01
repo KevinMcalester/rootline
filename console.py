@@ -4,7 +4,7 @@
 import cmd, json, re
 from pathlib import Path
 from investigate import analyze, report_html, save
-import native
+import hunts, native, query
 
 def filename(s):
     return Path(s.strip().strip('"').strip("'")).expanduser()
@@ -17,6 +17,7 @@ class Console(cmd.Cmd):
         self.core=core
         self.year,self.offset=year,offset
         self.extra=extra
+        self.zone=self.indicators=self.result=None
         self.events={}
         self.case={}
         self.focus=None
@@ -39,10 +40,11 @@ class Console(cmd.Cmd):
     def show(self,e):
         print(re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','?',self.core.describe(e,False)))
     def load(self,events,case):
-        case.update(findings=analyze(events,self.extra))
+        case.update(findings=analyze(events,self.extra,self.indicators))
         self.events,self.case=events,case
         self.focus=None
         self.matches=[]
+        self.result=None
         self.prompt='rootline [case] > '
         self.do_status('')
     def do_demo(self,arg):
@@ -97,13 +99,61 @@ class Console(cmd.Cmd):
         self.prompt=f'rootline [#{n}] > '
         self.show(self.events[n])
     def do_search(self,arg):
-        """search TEXT — case-insensitive search of displayed fields, GUID and event kind."""
+        """search QUERY — words, FIELD=VALUE, FIELD:PART, and, or, not, then | steps. See help query."""
         self.need()
-        q=arg.casefold()
-        self.matches=[e for e in self.events.values() if q in (self.core.describe(e,False)+' '+e['guid']).casefold()]
+        case=self.question()
+        self.answer(case,*query.run(case,arg or '*'))
+    def question(self):
+        return query.Case(self.events,self.case['findings'],self.zone)
+    def answer(self,case,result,shown=None):
+        self.result=query.table(result,shown,case)
+        if isinstance(result,query.Table) or shown:
+            print('\n'.join(query.lines(result,shown,case,lambda e:self.core.describe(e,False),25)))
+            return
+        self.matches=result
         self.cursor=0
-        print(len(self.matches),'records')
+        print(len(result),'records')
         self.do_more('')
+    def help_query(self):
+        print('search powershell                          any field contains it\n'
+              'search name=cmd.exe account:svc            both must match\n'
+              'search port>1024 or ip=10.0.0.0/8          numbers, networks, public, private\n'
+              'search cmd~"enc\\w* " not host=pc7          a pattern, and leaving something out\n'
+              'search after:2026-10-01T08:00 level=high   time in UTC, and records behind leads\n'
+              'search kind=Connection | rare name,dst     group and count\n\nFields made by Rootline:')
+        print('\n'.join(f'  {k:11} {v}' for k,v in query.OWN.items()))
+        print('  '+', '.join(query.ALIAS)+', and every field name in the log.\n\nSteps after |:')
+        print('\n'.join(f'  {k} {v}' for k,v in query.STEPS.items()))
+    def do_hunt(self,arg):
+        """hunt [NAME] — list the ready-made searches, or run one."""
+        if not arg:
+            for name,h in hunts.HUNTS.items():
+                print(f"{name:16} {h['title']}")
+            return
+        self.need()
+        case=self.question()
+        result=hunts.run(case,arg.strip())
+        print(hunts.HUNTS[arg.strip().lower()]['look'])
+        self.answer(case,result)
+    def do_around(self,arg):
+        """around [5m] — everything on the same machine close to the selected record."""
+        if not self.focus:
+            raise ValueError('Select a record with focus first')
+        case=self.question()
+        self.answer(case,query.nearby(case,[self.events[self.focus]],query.span(arg or '5m')))
+    def do_indicators(self,arg):
+        """indicators PATH — check the case against your list of addresses, names and hashes."""
+        found=hunts.Indicators(filename(arg))
+        print(len(found),'entries,',found.skipped,'lines skipped')
+        self.indicators=found
+        if self.events:
+            self.load(self.events,self.case)
+    def do_csv(self,arg):
+        """csv PATH — save the latest search or hunt for a spreadsheet."""
+        if not self.result:
+            raise ValueError('Use search or hunt first')
+        save(filename(arg),query.to_csv(*self.result))
+        print(len(self.result[1]),'rows saved.')
     def do_events(self,arg):
         """events — list source records in input order."""
         self.do_search('')

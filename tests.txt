@@ -29,8 +29,8 @@ test_forged_journal (test_native.Native.test_forged_journal) ... ok
 test_html (test_native.Native.test_html) ... ok
 test_journal (test_native.Native.test_journal) ... ok
 test_key_login (test_native.Native.test_key_login) ... ok
-test_launcher_link (test_native.Native.test_launcher_link) ... ok
-test_live_child (test_native.Native.test_live_child) ... ok
+test_launcher_link (test_native.Native.test_launcher_link) ... skipped 'POSIX launcher'
+test_live_child (test_native.Native.test_live_child) ... skipped 'Linux only'
 test_missing_zone (test_native.Native.test_missing_zone) ... ok
 test_mixed_text (test_native.Native.test_mixed_text) ... ok
 test_odd_names (test_native.Native.test_odd_names) ... ok
@@ -38,7 +38,7 @@ test_other_host (test_native.Native.test_other_host) ... ok
 test_other_ip (test_native.Native.test_other_ip) ... ok
 test_other_user (test_native.Native.test_other_user) ... ok
 test_pair_ambiguity (test_native.Native.test_pair_ambiguity) ... ok
-test_private_report (test_native.Native.test_private_report) ... ok
+test_private_report (test_native.Native.test_private_report) ... skipped 'POSIX permissions'
 test_quoted_line (test_native.Native.test_quoted_line) ... ok
 test_repeat_summary (test_native.Native.test_repeat_summary) ... ok
 test_security (test_native.Native.test_security) ... ok
@@ -64,8 +64,41 @@ test_repeat (test_rootline.Triage.test_repeat) ... ok
 test_sequence (test_rootline.Triage.test_sequence) ... ok
 test_stale (test_rootline.Triage.test_stale) ... ok
 test_tied (test_rootline.Triage.test_tied) ... ok
-
-----------------------------------------------------------------------
-Ran 66 tests in 6.877s
-
-OK
+test_every_new_check_has_a_test (test_search.Checks.test_every_new_check_has_a_test) ... ok
+test_files_with_a_new_ending (test_search.Checks.test_files_with_a_new_ending) ... ok
+test_lockouts (test_search.Checks.test_lockouts) ... ok
+test_many_machines (test_search.Checks.test_many_machines) ... ok
+test_notes (test_search.Checks.test_notes) ... ok
+test_pairs (test_search.Checks.test_pairs) ... ok
+test_short_lived_account (test_search.Checks.test_short_lived_account) ... ok
+test_sweep (test_search.Checks.test_sweep) ... ok
+test_tickets (test_search.Checks.test_tickets) ... ok
+test_search_hunt_and_files (test_search.CommandLine.test_search_hunt_and_files) ... ok
+test_same_answers (test_search.Fast.test_same_answers) ... ok
+test_all_run_on_nothing_useful (test_search.Hunt.test_all_run_on_nothing_useful) ... ok
+test_beacons (test_search.Hunt.test_beacons) ... ok
+test_clock (test_search.Hunt.test_clock) ... ok
+test_movement (test_search.Hunt.test_movement) ... ok
+test_random_names (test_search.Hunt.test_random_names) ... ok
+test_silence_names_other_logs (test_search.Hunt.test_silence_names_other_logs) ... ok
+test_unknown (test_search.Hunt.test_unknown) ... ok
+test_empty (test_search.Lists.test_empty) ... ok
+test_entries (test_search.Lists.test_entries) ... ok
+test_everything_printed_is_clean (test_search.Search.test_everything_printed_is_clean) ... ok
+test_filters (test_search.Search.test_filters) ... ok
+test_leads_can_be_searched (test_search.Search.test_leads_can_be_searched) ... ok
+test_mistakes_are_told (test_search.Search.test_mistakes_are_told) ... ok
+test_parent_from_its_own_start (test_search.Search.test_parent_from_its_own_start) ... ok
+test_spreadsheet_is_safe (test_search.Search.test_spreadsheet_is_safe) ... ok
+test_steps (test_search.Search.test_steps) ... ok
+test_tree (test_search.Search.test_tree) ... ok
+test_zone (test_search.Search.test_zone) ... ok
+test_plain_and_wildcards_agree (test_search.SigmaWords.test_plain_and_wildcards_agree) ... ok
+test_classic_dates_need_a_year (test_search.TextLogs.test_classic_dates_need_a_year) ... ok
+test_iis (test_search.TextLogs.test_iis) ... ok
+test_journal_trusts_the_recorded_program (test_search.TextLogs.test_journal_trusts_the_recorded_program) ... ok
+test_system (test_search.TextLogs.test_system) ... ok
+test_web (test_search.TextLogs.test_web) ... ok
+test_web_scan (test_search.TextLogs.test_web_scan) ... ok
+Ran 102 tests in 18.490s
+OK (skipped=3)

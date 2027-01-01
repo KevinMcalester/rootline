@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Transparent heuristics for triage. Every match retains source ordinals."""
 import os, re
-import rules
+import rules, rules_more
+from evidence import steady
 from native import bursts, pairs
 from collections import defaultdict
 from datetime import datetime
@@ -11,8 +12,9 @@ from html import escape
 def image(e):
     return re.split(r'[\\/]', e['fields'].get('image',''))[-1] or 'Unknown process'
 
-def analyze(events,extra=()):
-    hits = bursts(events)+rules.scan(events,extra)
+@steady
+def analyze(events,extra=(),indicators=None):
+    hits = bursts(events)+rules.scan(events,extra)+(indicators.leads(events) if indicators else [])
     groups = defaultdict(list)
     for e in events.values():
         groups[e['host'],e['guid']].append(e)
@@ -157,7 +159,7 @@ def report_html(report,events,commands):
     js=(asset/'app.js').read_text(encoding='utf8').strip()
     styles=(asset/'style.css').read_text(encoding='utf8')
     digest=base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
-    allowed='channel domain logontype creatorpid image processid parentimage user integritylevel hashes sourceip sourceport destinationip destinationport protocol initiated targetfilename targetobject queryname querystatus newname repeats targetimage grantedaccess servicename taskname targetusername targetuser group sharename relativetargetname pipename imageloaded signed url note session'.split()
+    allowed='channel domain logontype creatorpid image processid parentimage user integritylevel hashes sourceip sourceport destinationip destinationport protocol initiated targetfilename targetobject queryname querystatus newname repeats targetimage grantedaccess servicename taskname targetusername targetuser group sharename relativetargetname pipename imageloaded signed url note session method status useragent referer devicedescription deviceid rulename applicationpath oldtime newtime engineversion state'.split()
     if commands:
         allowed+=['commandline','parentcommandline','details','imagepath','scriptblocktext','payload','message']
     rows=[]

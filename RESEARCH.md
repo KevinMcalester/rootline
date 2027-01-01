@@ -1,4 +1,4 @@
-# Rootline 0.5 · Engineering and validation notes
+# Rootline 0.6 · Engineering and validation notes
 
 ## What informed the design
 
@@ -37,6 +37,42 @@ host and distribution evidence. Neither historical incident was replayed.
 * MITRE ATT&CK [transfer strategy](https://attack.mitre.org/detectionstrategies/DET0060/), [Run keys](https://attack.mitre.org/techniques/T1547/001/), [private keys](https://attack.mitre.org/techniques/T1552/004/) and [brute force](https://attack.mitre.org/techniques/T1110/).
   These references motivate questions. Neither a match nor the selected thresholds
   represent a validated ATT&CK technique identification.
+
+## Version 0.6: what changed in the numbers
+
+Same recordings as 0.5, described below. No new ones were collected.
+
+| Medium or high lead | 0.5 | 0.6 |
+|---|---:|---:|
+| Studied recordings | 86 of 121 | 88 of 121 |
+| Other recordings | 78 of 157 | 84 of 157 |
+| Four clean machines, high | 20 | 8 |
+| Four clean machines, medium | 74 | 45 |
+| Four clean machines, low | 129 | 130 |
+
+**This is not a new blind test.** Nobody read which of the 157 were missed, but their
+total was known from 0.5 and was seen several times while 0.6 was made. The clean
+machines were all used for tuning this time. Most new checks cover things that are
+not in these recordings at all, such as web logs, containers and certificates. They
+have a harmful and a harmless example in the tests and nothing more.
+
+A first draft raised 943 medium or high leads on the clean machines. 876 came from one
+check, because installers keep old file dates. That check now ignores installers, so
+a program in a user folder that sets file dates back is usually missed.
+
+**Two readers, one answer.** The Rust reader was compared with the Python reader on
+455 clean logs, on three samples of larger logs (42,590 records) and on 360 damaged
+copies. Events, notes and damage counts were the same each time. Two whole Sysmon
+logs gave the same fingerprint over every field.
+
+| Four-core desktop, Python 3.13 | 0.5 | 0.6 | 0.6 with Rust |
+|---|---:|---:|---:|
+| 170,854 records, 212 MB, until ready for the checks | 17.3 s | 16.9 s | 8.9 s |
+| 125,939 records, 123 MB | | 11.6 s | 6.1 s |
+
+Rust itself needs 1.7 s for the smaller log. The rest is Python taking over the
+records. Sigma matching was rewritten and gave the same 319 leads as before on 4,179
+records with 2,485 rules, between a sixth and a quarter faster. It is still the slowest part.
 
 ## Version 0.5: measured on recorded attacks
 
@@ -161,6 +197,17 @@ Live Linux procfs verified a child launched by the test harness and its current
 parent. An additional shell snapshot was collected. No external endpoint data
 was retrieved. Printing and downloads from the report remain unverified.
 The replay and speed figures above were measured with 0.3.
+
+## Changes in 0.6
+
+* Searches with counting, rarity, process trees, time windows and gaps, and 27
+  ready-made ones. Results can be saved for a spreadsheet.
+* Your own list of addresses, domains, hashes and file names.
+* About twice as many checks, and some that look at many records together, such as
+  one account reaching many machines or many files getting a new ending.
+* Reads web server logs, sudo, su, cron and account changes, and more Windows logs.
+* Optional Rust reader for large logs.
+* An element holding one empty text was counted as damage. Fixed.
 
 ## Changes in 0.5
 

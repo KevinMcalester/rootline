@@ -1,6 +1,6 @@
-% ROOTLINE(1) Rootline 0.5 | Endpoint investigation
+% ROOTLINE(1) Rootline 0.6 | Endpoint investigation
 % Rootline
-% December 2026
+% January 2027
 
 # NAME
 
@@ -13,9 +13,13 @@ rootline — review endpoint activity and trace recorded process ancestry
                         [--html NEWFILE] [--level low|medium|high]
                         [--sigma PATH] [--commands] [--json]
                         [--year YYYY --offset=±HHMM]
+    python3 rootline.py CAPTURE [CAPTURE ...] --search QUERY | --hunt NAME
+                        [--from TIME] [--to TIME] [--zone=±HHMM]
+                        [--csv NEWFILE] [--json]
+    python3 rootline.py CAPTURE [CAPTURE ...] --indicators FILE
     python3 rootline.py --live PID [--html NEWFILE] [--json]
     python3 rootline.py --help | --version
-    python3 rootline.py --manual | --checks
+    python3 rootline.py --manual | --checks | --hunts
 
 On Windows use **py -3** in place of **python3**. Keep the ui directory with
 the Python files. Python 3.11 or newer is required. Check with py -3 -V or
@@ -100,10 +104,21 @@ whether the account owner recognized the source. No credentials are tried.
 :   Show the source name, SHA-256, counts and selection, or release the loaded
     case from the session. Clear does not delete reports or terminal scrollback.
 
-**events** / **search TEXT** / **more**
-:   List source events, search summary fields and identity without regard to
-    case, or show the next 15 rows. Searches use literal substrings. Raw commands
-    are omitted. More acts on the most recent events, activity or search list.
+**events** / **search QUERY** / **more**
+:   List source events, search every field, or show the next 15 rows. See
+    SEARCHING. More acts on the most recent events, activity or search list.
+
+**hunt [NAME]**
+:   Without a name, list the ready-made searches. With one, run it.
+
+**around [5m]**
+:   Everything on the same machine close to the selected record.
+
+**indicators FILE**
+:   Look for your own addresses, names and hashes. See INDICATORS.
+
+**csv PATH**
+:   Save the last search or hunt for a spreadsheet.
 
 **stories**
 :   Show leads grouped by what belongs together, strongest first. Leads share a
@@ -163,6 +178,21 @@ whether the account owner recognized the source. No credentials are tried.
     Rootline does not read, or with parts it does not support, are skipped and
     counted. Sigma rules are written by others and have their own license.
 
+**--search QUERY**, **--hunt NAME**, **--hunts**
+:   Ask a question, run a ready-made search, or list those. --hunt all runs
+    every one. Command lines are shown when the search asks for them.
+
+**--indicators FILE**
+:   Also report records that hold an entry from your list.
+
+**--from TIME**, **--to TIME**, **--zone=±HHMM**
+:   Limit leads and searches to a period in UTC. The zone is used for hour, day
+    and date in searches and for the odd-hours hunt.
+
+**--csv NEWFILE**
+:   Write search or hunt results to a new file. Cells that a spreadsheet would
+    run as a formula are made harmless.
+
 **--checks**
 :   List the built-in checks.
 
@@ -201,6 +231,78 @@ whether the account owner recognized the source. No credentials are tried.
 **-h**, **--help**, **--version**, **--manual**
 :   Show usage, the version or the full guide.
 
+# SEARCHING
+
+A search is a filter, and after | what to do with the result.
+
+    name=cmd.exe account:svc               both must match
+    port>1024 or ip=10.0.0.0/8             numbers and networks
+    kind=Connection not dst=private        leaving something out
+    cmd~"enc\\w* "                         a pattern
+    after:2026-10-01T08:00 level=high      a time in UTC, records behind leads
+    kind=Connection | rare name,dst        rarest pairs first
+    kind="DNS query" | distinct name by site
+    name=powershell.exe | around 2m        what else happened then
+    guid=... | tree                        parents and children
+
+= is the whole value and may hold *. : is a part of it. ~ is a pattern. Capitals
+do not matter. A comma means either. A word alone looks in every field. Use quotes
+around spaces. A wrong field name is refused with a suggestion, so an empty answer
+means nothing matched.
+
+**Fields.** name, parentname, folder, ext, cmd, path, kind, host, id, time, hour,
+day, date, src, dst, ip, port, file, reg, account, hash, domain, site, script,
+service, task, pipe, share, length, rule, level, story, log and every field name
+that is in the log itself.
+
+**Steps.** count, rare, distinct X by Y, min N, max N, first N, last N, show,
+around, tree, per 1h, gaps 30m, sort. They run from left to right.
+
+**Ready-made searches**
+
+| Name | Shows |
+|---|---|
+| programs | Programs that started least often |
+| pairs | Rarest parent and child programs |
+| long-commands | Longest command lines |
+| built-in-tools | Tools that come with the system and are often misused |
+| remote-tools | Remote control software |
+| downloads | Commands that fetch something |
+| startup | Everything that starts by itself |
+| logins | Who logged in, from where and how |
+| failed-logins | Failed logins by source |
+| outside | Programs that talked to the internet |
+| ports | Uncommon destination ports |
+| lookups | Rarest sites looked up |
+| accounts | Changes to accounts and groups |
+| borrowed-logins | Other credentials used from a running session |
+| devices | USB and other devices plugged in |
+| deleted | Files removed, by program |
+| crashes | Programs and services that crashed |
+| web-errors | Addresses that caused most web errors |
+| web-pages | Web pages requested least, that answered |
+| beacons | Steady contact with the same place |
+| silence | Longest stretches without records, per log |
+| clock | Times that do not fit their order |
+| movement | Logins from one machine to another, in order |
+| odd-hours | Logins at night or at the weekend |
+| random-names | Programs, services and tasks with random-looking names |
+| name-tunnels | Sites with many long, different names under them |
+| new-programs | Programs first seen in the last tenth of the log |
+
+A hunt is a place to start reading and not a verdict. Most of what it lists is
+ordinary. beacons, silence and clock need enough records to say anything.
+
+# INDICATORS
+
+    python3 rootline.py logs/ --indicators list.txt
+
+One entry on a line, or the first column of a table. Addresses, networks such as
+198.51.100.0/24, domains with everything under them, MD5, SHA-1 and SHA-256, and
+file names. Entries written as 203.0.113[.]7 or hxxps://bad.example are
+understood. Lines it cannot read are counted. A match becomes lead RL70. Old lists
+match innocent machines, because addresses change hands.
+
 # WINDOWS EVIDENCE
 
 Copy the logs from C:\Windows\System32\winevt\Logs into a private folder, or save
@@ -208,7 +310,18 @@ them from Event Viewer. Rootline reads .evtx files itself, on any system.
 
     python3 rootline.py logs/ --html review.html
 
-Files above 24 MB are read with several processes. The whole case is held in
+**Faster reading.** Large logs are read about twice as fast with the optional part
+written in Rust. It has no dependencies and gives the same answers. With Rust
+installed, run
+
+    cd fast
+    cargo build --release
+
+Rootline uses it when it is there and falls back to Python when it is not. Set
+ROOTLINE_PYTHON=1 to leave it out. python3 fast/same.py FOLDER compares both
+readers on your own logs.
+
+Without it, files above 24 MB are read with several processes. The whole case is held in
 memory: about 2.6 GB for an 800 MB Sysmon log with 749,000 records.
 
 The notes at the top name problems with the log itself. A checksum that does not
@@ -266,6 +379,11 @@ permissions. Journal JSON must contain one object per line.
 For a known single-year classic syslog capture, supply its actual offset.
 
     python3 rootline.py auth.log --year 2026 --offset=-0600 --console
+
+The same files also give sudo commands, su, new and removed accounts, group changes,
+password changes and cron jobs. Web server logs from Apache, Nginx and IIS are read
+as web requests, and an IIS log needs its #Fields line. A web address is what the
+visitor sent. It shows an attempt and not that it worked.
 
 The parser recognizes sshd, sshd-session and sshd-auth password, publickey and
 common keyboard-interactive success/failure messages. A "message repeated N
@@ -364,6 +482,67 @@ source numbers survive. This pairing never creates a parent edge.
 | RL63 | medium | T1204.002 | Script file opened from a user or download folder |
 | RL64 | medium | T1197 | Background transfer from an unusual address |
 | RL65 | high | T1505.001 | Database command feature switched on |
+| RL66 | medium | T1027 | Command text made hard to read |
+| RL67 | medium | T1564.003 | PowerShell with a hidden window and limits ignored |
+| RL68 | medium | T1482 | Company directory searched from the command line |
+| RL69 | low | T1219 | Remote control software ran |
+| RL70 | varies | | Record matches your own indicator list |
+| RL71 | medium | T1560.001 | Archive made with a password |
+| RL72 | medium | T1567 | Files sent out with a transfer tool |
+| RL73 | medium | T1572 | Tunnel or port forward opened |
+| RL74 | high | T1070 | Traces removed from the disk |
+| RL75 | high | T1486 | Many files rewritten with a new ending |
+| RL76 | high | T1486 | Same instruction note left in many folders |
+| RL77 | high | T1112 | Password protection weakened in the registry |
+| RL78 | high | T1546.008 | Login screen helper replaced |
+| RL79 | medium | T1546.015 | Program component redirected for one user |
+| RL80 | high | T1564.004 | Program hidden behind another file |
+| RL81 | medium | T1553.004 | Trusted root certificate added |
+| RL84 | high | T1098 | Directory entry changed in a way that can take over an account |
+| RL85 | medium | T1136.002 | Computer account created by a person |
+| RL86 | high | T1134.005 | Hidden rights or recovery password changed on a domain controller |
+| RL87 | medium | T1070.006 | Clock changed by more than five minutes |
+| RL88 | medium | T1562.004 | Firewall opened for a program or port |
+| RL91 | medium | T1562.010 | Old PowerShell version started |
+| RL92 | medium | T1021.002 | Whole drive shared on the network |
+| RL93 | high | T1555.003 | Saved browser passwords or cookies copied |
+| RL94 | medium | T1218.011 | Library from a user folder started with a Windows tool |
+| RL95 | high | T1204.004 | Command pasted into the Run box |
+| RL96 | high | T1505.003 | Web server wrote a page that can run code |
+| RL97 | high | T1068 | Driver known to have a serious weakness loaded |
+| RL98 | high | T1562.001 | Security software found something and could not remove it |
+| RL99 | medium | T1140 | Hidden file decoded with a Windows tool |
+| RL100 | high | T1649 | Certificate requested in the name of somebody else |
+| RL101 | medium | T1562.001 | Activity recorder stopped or its settings changed |
+| RL102 | medium | T1204 | Windows refused to run a program |
+| RL103 | high | T1003.003 | Copy of the directory database made |
+| RL104 | medium | T1547.006 | Kernel module loaded by hand |
+| RL105 | medium | T1548.001 | Program given the rights of its owner |
+| RL106 | high | T1574.006 | Library forced into every program |
+| RL107 | medium | T1070.006 | File date set back |
+| RL108 | medium | T1222.002 | File locked against changes |
+| RL109 | high | T1496 | Coin mining software |
+| RL110 | high | T1611 | Container started with control over the host |
+| RL111 | high | T1552.005 | Cloud access keys requested or read |
+| RL112 | high | T1588.002 | Well-known security testing tool ran |
+| RL113 | medium | T1053.003 | Scheduled job sent in from another command |
+| RL114 | high | T1140 | Hidden text decoded and run |
+| RL115 | high | T1053.003 | Scheduled job downloads or hides something |
+| RL116 | low | T1190 | Web request that probes for a weakness |
+| RL117 | medium | T1190 | Web request that probes for a weakness got a normal answer |
+| RL118 | medium | T1548.003 | Administrator rights asked for and refused |
+| RL119 | high | T1505.003 | Web page asked to run a system command |
+| RL120 | high | T1021 | One account logged in to many machines in a short time |
+| RL121 | medium | T1071 | Command tool or user-folder program calls out on a clock |
+| RL122 | high | T1558.003 | One account asked for many service tickets |
+| RL123 | high | T1136 | Account created and deleted again within a day |
+| RL124 | medium | T1595 | One address asked for many pages that do not exist |
+| RL125 | medium | T1110 | Several accounts locked out in a short time |
+| RL126 | medium | T1018 | One program contacted many machines in the network |
+| RL127 | medium | T1021.003 | Script tool talked to the management ports of another machine |
+| RL128 | medium | T1055.012 | Windows tool started a system program it has no use for |
+| RL129 | low | T1552.001 | Password written in a command |
+| RL130 | low | T1564.001 | Program file hidden |
 
 More about the first four:
 
