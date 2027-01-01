@@ -171,7 +171,7 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">ROOTLINE(1) Rootline 0.6 | Endpoint investigation</h1>
+<h1 class="title">ROOTLINE(1) Rootline 0.7 | Endpoint investigation</h1>
 <p class="author">Rootline</p>
 <p class="date">January 2027</p>
 </header>
@@ -188,6 +188,7 @@ python3 rootline.py CAPTURE [CAPTURE ...] --search QUERY | --hunt NAME
                     [--from TIME] [--to TIME] [--zone=±HHMM]
                     [--csv NEWFILE] [--json]
 python3 rootline.py CAPTURE [CAPTURE ...] --indicators FILE
+python3 rootline.py CAPTURE [CAPTURE ...] --known GOODLOGS [...]
 python3 rootline.py --live PID [--html NEWFILE] [--json]
 python3 rootline.py --help | --version
 python3 rootline.py --manual | --checks | --hunts</code></pre>
@@ -347,7 +348,10 @@ console.
 One or more files, or a folder. A folder is searched for .evtx, .xml,
 .log, .json and .jsonl files, including numbered old logs. Source
 numbers continue from file to file. Files that hold nothing usable are
-named and passed over. Without a selector the stories are shown.
+named and passed over. Windows events saved as JSON by other tools are
+read too, one object per line or one list: Winlogbeat, NXLog, evtx_dump,
+Velociraptor and the tables of Azure Monitor. Without a selector the
+stories are shown.
 </dd>
 <dt><strong>--auto</strong></dt>
 <dd>
@@ -379,6 +383,10 @@ every one. Command lines are shown when the search asks for them.
 <dt><strong>--indicators FILE</strong></dt>
 <dd>
 Also report records that hold an entry from your list.
+</dd>
+<dt><strong>--known PATH ...</strong></dt>
+<dd>
+Logs from a time or machine you trust. See KNOWN GOOD LOGS.
 </dd>
 <dt><strong>--from TIME</strong>, <strong>--to TIME</strong>,
 <strong>--zone=±HHMM</strong></dt>
@@ -599,6 +607,26 @@ MD5, SHA-1 and SHA-256, and file names. Entries written as 203.0.113[.]7
 or hxxps://bad.example are understood. Lines it cannot read are counted.
 A match becomes lead RL70. Old lists match innocent machines, because
 addresses change hands.</p>
+<h1 id="known-good-logs">KNOWN GOOD LOGS</h1>
+<pre><code>python3 rootline.py today/ --known lastmonth/
+python3 rootline.py today/ --known lastmonth/ --search &quot;new=* | count new,name&quot;</code></pre>
+<p>Rootline lists what the good logs do not show: programs, parents and
+children, services, tasks, start-up settings, sites, ports, drivers and
+accounts. Low and medium leads that the good logs show in the same way
+are left out and counted. High leads always stay. User names,
+identifiers and numbers in paths are ignored when comparing, so a new
+version of a program is not new.</p>
+<p>If the trouble had already begun in the good logs, the comparison
+hides it. Rootline says so when they hold high leads of their own.
+Updates and new software are listed as new too, so expect to read some
+ordinary entries.</p>
+<h1 id="several-machines">SEVERAL MACHINES</h1>
+<p>Give Rootline the logs of all machines at once. When an account logs
+in from one of them to another, and a program, service or task is
+started there within two minutes, that becomes lead RL132 and both sides
+become one story. It needs login records from the second machine, and
+Sysmon connections or the sender's name to know the first. The clocks of
+the machines should agree. --hunt movement lists all such logins.</p>
 <h1 id="windows-evidence">WINDOWS EVIDENCE</h1>
 <p>Copy the logs from C:into a private folder, or save them from Event
 Viewer. Rootline reads .evtx files itself, on any system.</p>
@@ -685,7 +713,9 @@ Use the arrows to review capture-wide leads. Select evidence numbers to
 expand records. The ancestry panel stays on the initial focus. To change
 the tree, choose a new focus in the console and export a new report.
 Search #4 for an exact event, or filter by text, activity, selected
-lead, event type or marked rows. Each page shows at most 25 records.
+lead, event type or marked rows. The search box understands the same
+filters as --search, with count, rare, min, max and first after |.
+Select a count to see its records. Each page shows at most 25 records.
 Reset restores the full timeline. Expand a row to mark it. Save marked
 rows downloads a JSON subset with the source digest. Marks are
 temporary. Printing covers only the current view. The complete HTML
@@ -1432,6 +1462,138 @@ controller</td>
 <td>low</td>
 <td>T1564.001</td>
 <td>Program file hidden</td>
+</tr>
+<tr>
+<td>RL131</td>
+<td>medium</td>
+<td>T1059</td>
+<td>Several small oddities in one process tree</td>
+</tr>
+<tr>
+<td>RL132</td>
+<td>high</td>
+<td>T1021</td>
+<td>Activity moved from one machine to another</td>
+</tr>
+<tr>
+<td>RL133</td>
+<td>medium</td>
+<td>T1098</td>
+<td>Account added itself to a group</td>
+</tr>
+<tr>
+<td>RL134</td>
+<td>medium</td>
+<td>T1098</td>
+<td>Account settings made weaker</td>
+</tr>
+<tr>
+<td>RL135</td>
+<td>medium</td>
+<td>T1558.003</td>
+<td>Service name put on a personal account</td>
+</tr>
+<tr>
+<td>RL136</td>
+<td>high</td>
+<td>T1207</td>
+<td>Machine registered as a domain controller by a person</td>
+</tr>
+<tr>
+<td>RL137</td>
+<td>low</td>
+<td>T1484.001</td>
+<td>Group policy changed</td>
+</tr>
+<tr>
+<td>RL138</td>
+<td>medium</td>
+<td>T1484.002</td>
+<td>Trust with another domain added</td>
+</tr>
+<tr>
+<td>RL139</td>
+<td>high</td>
+<td>T1563.002</td>
+<td>Remote session of somebody else taken over</td>
+</tr>
+<tr>
+<td>RL140</td>
+<td>medium</td>
+<td>T1021.003</td>
+<td>Management console started for control from elsewhere</td>
+</tr>
+<tr>
+<td>RL141</td>
+<td>medium</td>
+<td>T1543.003</td>
+<td>Service created for or pointed to an unusual program</td>
+</tr>
+<tr>
+<td>RL142</td>
+<td>medium</td>
+<td>T1197</td>
+<td>Program or script fetched with the transfer service</td>
+</tr>
+<tr>
+<td>RL143</td>
+<td>high</td>
+<td>T1068</td>
+<td>Printer port that writes a program file</td>
+</tr>
+<tr>
+<td>RL144</td>
+<td>high</td>
+<td>T1210</td>
+<td>Machine password reset without a login</td>
+</tr>
+<tr>
+<td>RL145</td>
+<td>high</td>
+<td>T1574</td>
+<td>Name server told to load an extra library</td>
+</tr>
+<tr>
+<td>RL146</td>
+<td>medium</td>
+<td>T1557</td>
+<td>Name entry that answers for every name</td>
+</tr>
+<tr>
+<td>RL147</td>
+<td>high</td>
+<td>T1098</td>
+<td>Database account or role given more rights</td>
+</tr>
+<tr>
+<td>RL148</td>
+<td>medium</td>
+<td>T1505.001</td>
+<td>Database started in single-user mode</td>
+</tr>
+<tr>
+<td>RL149</td>
+<td>high</td>
+<td>T1505.002</td>
+<td>Mail server add-on installed or mailbox taken out</td>
+</tr>
+<tr>
+<td>RL150</td>
+<td>medium</td>
+<td>T1505.002</td>
+<td>Mail server add-on list edited</td>
+</tr>
+<tr>
+<td>RL151</td>
+<td>medium</td>
+<td>T1649</td>
+<td>Rights on the certificate authority changed</td>
+</tr>
+<tr>
+<td>RL152</td>
+<td>medium</td>
+<td>T1018</td>
+<td>One account reached for many machines at once</td>
 </tr>
 </tbody>
 </table>
