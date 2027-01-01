@@ -1,5 +1,5 @@
 """Tests for searches, hunts, indicator lists, text logs, the newer checks and the optional fast reader."""
-import csv, io, json, subprocess, sys, unittest
+import csv, io, json, subprocess, sys, unittest, unittest.mock
 from datetime import timedelta, timezone
 from pathlib import Path
 import evidence, hunts, native, query, rules_more, sigma, textlogs
@@ -174,6 +174,14 @@ def both(rule,bad,good):
     return rule,bad,good
 OLD=dict(previouscreationutctime='2026-10-01 10:00:00.000',creationutctime='2019-01-01 10:00:00.000')
 FILE='File created/overwritten'
+S32='C:\\Windows\\System32\\'
+def sec(kind,**f):
+    return ev(kind,channel='security',**f)
+def entry(name,value,**f):
+    return sec('Directory changed',attributeldapdisplayname=name,attributevalue=value,operationtype='%%14674',**{'subjectusername':'ana',**f})
+def script(text):
+    return ev('Script text',channel='powershell',scriptblocktext=text)
+
 PAIRS=[
  both('RL66',run('cmd /c p^o^w^e^r^s^h^e^l^l'),run('cmd /c echo a^&b')),
  both('RL67',run('powershell -w hidden -ep bypass -f a.ps1',image=PS),run('powershell -ep bypass -f a.ps1',image=PS)),
@@ -223,7 +231,90 @@ PAIRS=[
  both('RL128',run('C:\\Windows\\system32\\wermgr.exe',image='C:\\Windows\\System32\\wermgr.exe',parentimage='C:\\Windows\\System32\\rundll32.exe'),run('C:\\Windows\\system32\\wermgr.exe',image='C:\\Windows\\System32\\wermgr.exe',parentimage='C:\\Windows\\System32\\svchost.exe')),
  both('RL129',run('net use x: \\\\a\\b /user:ana Secret12',image='C:\\Windows\\System32\\net.exe'),run('net use x: \\\\a\\b /user:ana *',image='C:\\Windows\\System32\\net.exe')),
  both('RL130',run('attrib +h a.exe',image='C:\\Windows\\System32\\attrib.exe'),run('attrib +h a.txt',image='C:\\Windows\\System32\\attrib.exe')),
+    both('RL133',sec('Group member added',membersid='S-1-5-21-1-1001',subjectusersid='S-1-5-21-1-1001'),sec('Group member added',membersid='S-1-5-21-1-1001',subjectusersid='S-1-5-21-1-500')),
+    both('RL134',sec('Account changed',useraccountcontrol='\r\n\t\t%%2096',subjectusername='ana'),sec('Account changed',useraccountcontrol='\r\n\t\t%%2048',subjectusername='ana')),
+    both('RL135',entry('servicePrincipalName','HTTP/web01',objectclass='user'),entry('servicePrincipalName','HTTP/web01',objectclass='computer')),
+    both('RL136',entry('servicePrincipalName','GC/pc1.lab/lab',objectclass='computer'),entry('servicePrincipalName','GC/dc1.lab/lab',objectclass='computer',subjectusername='DC1$')),
+    both('RL136',sec('Directory access',objecttype='%{f0f8ffab-1191-11d0-a060-00aa006c33ed}',accessmask='0x10000',subjectusername='ana'),sec('Directory access',objecttype='%{f0f8ffab-1191-11d0-a060-00aa006c33ed}',accessmask='0x10',subjectusername='ana')),
+    both('RL137',entry('versionNumber','7',objectclass='groupPolicyContainer'),entry('displayName','x',objectclass='groupPolicyContainer')),
+    both('RL138',sec('Trust added',domainname='other.lab'),sec('Certificate issued')),
+    both('RL139',run('tscon 2 /dest:rdp-tcp#5',image=S32+'tscon.exe'),run('tscon 1 /dest:console',image=S32+'tscon.exe')),
+    both('RL140',run(S32+'mmc.exe -Embedding',image=S32+'mmc.exe'),run('mmc.exe compmgmt.msc',image=S32+'mmc.exe')),
+    both('RL141',run('sc create a binPath="odd.exe"',image=S32+'sc.exe'),run('sc create a binPath= "C:\\Program Files\\A\\a.exe"',image=S32+'sc.exe')),
+    both('RL141',script('New-Service -Name "a" -BinaryPathName "odd.exe"'),script('New-Service -Name $n -BinaryPathName $p')),
+    both('RL142',script('Start-BitsTransfer -Source https://example.com/a.ps1 -Destination C:\\a.ps1'),script('Start-BitsTransfer -Source https://example.com/a.iso -Destination C:\\a.iso')),
+    both('RL143',script('Add-PrinterPort -Name C:\\Windows\\System32\\a.dll'),script('Add-PrinterPort -Name IP_10.0.0.9')),
+    both('RL144',sec('Computer changed',subjectusername='ANONYMOUS LOGON',passwordlastset='7/12/2026 7:36:41 PM'),sec('Computer changed',subjectusername='PC1$',passwordlastset='7/12/2026 7:36:41 PM')),
+    both('RL145',ev('DNS library failed',channel='dns-server',param1='.\\a.dll'),ev('DNS entry created',channel='dns-server',name='www')),
+    both('RL146',ev('DNS entry created',channel='dns-server',name='*.lab'),ev('DNS entry created',channel='dns-server',name='www')),
+    both('RL147',ev('Database change',channel='mssql',message='ALTER LOGIN [sa] ENABLE'),ev('Database change',channel='mssql',message='ALTER LOGIN [sa] DISABLE')),
+    both('RL148',ev('Database started',channel='mssql',message='\r\n\t -s "A"\r\n\t -m'),ev('Database started',channel='mssql',message='\r\n\t -s "A-man"')),
+    both('RL149',ev('Mail server command',channel='exchange',message='Install-TransportAgent -Name "a"'),ev('Mail server command',channel='exchange',message='Get-TransportAgent')),
+    both('RL150',ev(FILE,image='C:\\a\\notepad.exe',targetfilename='E:\\Exchange\\TransportRoles\\Shared\\agents.config'),ev(FILE,image=S32+'msiexec.exe',targetfilename='E:\\Exchange\\TransportRoles\\Shared\\agents.config')),
+    both('RL151',sec('Certificate authority changed',securitysettings='x'),sec('Certificate issued')),
+    # Older checks that learned something new.
+    both('RL25',script('Set-NetFirewallProfile -Profile Domain,Public -Enabled False'),script('Get-NetFirewallProfile')),
+    both('RL25',run('powershell Set-MpPreference -PUAProtection disable'),run('powershell Set-MpPreference -PUAProtection enabled')),
+    both('RL25',ev('Registry object',image=S32+'reg.exe',eventtype='CreateKey',targetobject='HKLM\\System\\CurrentControlSet\\Control\\MiniNt'),ev('Registry object',image=S32+'reg.exe',eventtype='CreateKey',targetobject='HKLM\\System\\CurrentControlSet\\Control\\Other')),
+    both('RL25',ev('Registry value',image=S32+'svchost.exe',targetobject='HKLM\\System\\CurrentControlSet\\Services\\EventLog\\Security\\File',details='C:\\x\\a.evtx'),ev('Registry value',image=S32+'svchost.exe',targetobject='HKLM\\System\\CurrentControlSet\\Services\\EventLog\\Security\\File',details='%SystemRoot%\\System32\\winevt\\logs\\Security.evtx')),
+    both('RL25',sec('Firewall setting changed',settingtype='Enable Windows Firewall',settingvalue='No'),sec('Firewall setting changed',settingtype='Enable Windows Firewall',settingvalue='Yes')),
+    both('RL25',ev('Database change',channel='mssql',message='DROP SERVER AUDIT SPECIFICATION [a]'),ev('Database change',channel='mssql',message='ALTER SERVER AUDIT [a] WITH (STATE = ON)')),
+    both('RL24',sec('Group member added',targetusername='DnsAdmins'),sec('Group member added',targetusername='Printers')),
+    both('RL78',ev('Registry value',image=S32+'reg.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\sethc.exe\\Debugger',details='C:\\windows\\system32\\cmd.exe'),ev('Registry value',image=S32+'reg.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\a.exe\\MitigationOptions',details='QWORD')),
+    both('RL32',ev('Registry value',image=S32+'reg.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\a.exe\\Debugger',details='C:\\windows\\system32\\cmd.exe'),ev('Registry value',image=S32+'reg.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\\Shell',details='explorer.exe')),
+    both('RL32',ev('Registry value',image=S32+'regsvr32.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Cryptography\\OID\\EncodingType 0\\CryptSIPDllPutSignedDataMsg\\{E59B6E68-3312-4738-961F-DB9405B2DDCB}\\Dll',details='C:\\x\\a.dll'),ev('Registry value',image=S32+'regsvr32.exe',targetobject='HKLM\\SOFTWARE\\Microsoft\\Cryptography\\OID\\EncodingType 0\\CryptSIPDllPutSignedDataMsg\\{E59B6E68-3312-4738-961F-DB9405B2DDCB}\\Dll',details='mso.dll')),
+    both('RL84',entry('nTSecurityDescriptor','O:DAG:DAD:',objectdn='CN=AdminSDHolder,CN=System,DC=lab',objectclass='container'),entry('nTSecurityDescriptor','O:DAG:DAD:',objectdn='OU=Test,DC=lab',objectclass='organizationalUnit')),
+    both('RL66',ev('Script engine started',channel='powershell',image='powershell.exe',commandline="powershell -C & ( $PshOMe[4]+$PshoME[30]+'X')"),ev('Script engine started',channel='powershell',image='powershell.exe',commandline='powershell -File a.ps1')),
 ]
+class Bare(Folder):
+    def test_records_without_a_template(self):
+        log=Log(bare=True)
+        for i in range(4):
+            log.event(1,start(i+1,i,'C:\\a.exe','vssadmin delete shadows'))
+        path=self.file('bare.evtx',log.bytes())
+        for forced in ('1',''):
+            with unittest.mock.patch.dict('os.environ',ROOTLINE_PYTHON=forced):
+                events,r=evidence.load([path])
+                self.assertEqual((len(events),r['sources'][0]['damaged']),(4,0))
+                self.assertEqual(next(iter(events.values()))['fields']['commandline'],'vssadmin delete shadows')
+
+class Json(Folder):
+    SYS={'Provider':{'#attributes':{'Name':'Microsoft-Windows-Sysmon'}},'EventID':1,'Computer':'LAB','EventRecordID':7,'TimeCreated':{'#attributes':{'SystemTime':'2026-10-01T12:00:00Z'}}}
+    DATA={'UtcTime':'2026-10-01 12:00:00.123','ProcessGuid':'{00000000-0000-0000-0000-000000000001}','ProcessId':71,'Image':PS,'CommandLine':'vssadmin delete shadows /all'}
+    def read(self,*rows,name='a.json'):
+        return evidence.load([self.file(name,'\n'.join(r if isinstance(r,str) else json.dumps(r) for r in rows))])
+    def test_all_shapes_say_the_same(self):
+        flat={**self.DATA,'SourceName':'Microsoft-Windows-Sysmon','EventID':1,'Hostname':'LAB','TimeCreated':'2026-10-01T12:00:00Z','Message':'Process Create'}
+        beat={'@timestamp':'2026-10-01T12:00:00Z','winlog':{'provider_name':'Microsoft-Windows-Sysmon','event_id':1,'computer_name':'LAB','event_data':self.DATA}}
+        cloud={'TimeGenerated':'2026-10-01T12:00:00Z','Provider':'Microsoft-Windows-Sysmon','Computer':'LAB','EventID':1,'EventData':json.dumps(self.DATA)}
+        xml={**cloud,'EventData':'<EventData>'+''.join(f'<Data Name="{k}">{v}</Data>' for k,v in self.DATA.items())+'</EventData>'}
+        nameless={k:v for k,v in flat.items() if k!='SourceName'}|{'Channel':'Microsoft-Windows-Sysmon/Operational'}
+        for shape in ({'Event':{'System':self.SYS,'EventData':self.DATA}},{'System':self.SYS,'EventData':self.DATA},flat,beat,cloud,xml,nameless):
+            with self.subTest(list(shape)[0]):
+                events,_=self.read(shape)
+                e,=events.values()
+                self.assertEqual((e['host'],e['kind'],e['time'][:19],e['fields']['commandline']),('lab','Start','2026-10-01T12:00:00',self.DATA['CommandLine']))
+                self.assertIn('RL15',{h['rule'] for h in analyze(events)})
+    def test_list_and_broken_lines(self):
+        one={'System':self.SYS,'EventData':self.DATA}
+        self.assertEqual(len(self.read(json.dumps([one,one],indent=1))[0]),2)
+        events,r=self.read(one,'{"System":',one,'[1,2]','7')
+        self.assertEqual((len(events),r['sources'][0]['damaged'],r['sources'][0]['ignored']),(2,1,3))
+    def test_fields_without_names(self):
+        system={**self.SYS,'Provider':{'#attributes':{'Name':'PowerShell'}},'EventID':{'#text':800}}
+        events,_=self.read({'Event':{'System':system,'EventData':{'Data':{'#text':['Get-Date','a=b']}}}})
+        self.assertEqual(next(iter(events.values()))['fields']['payload'],'Get-Date\na=b')
+    def test_no_entities(self):
+        row={'TimeGenerated':'2026-10-01T12:00:00Z','Provider':'Microsoft-Windows-Sysmon','Computer':'LAB','EventID':1,'EventData':'<!DOCTYPE a [<!ENTITY b "c">]><EventData/>'}
+        with self.assertRaises(ValueError):
+            self.read(row)
+    def test_database_audit(self):
+        text='action_id:LGIF\nserver_principal_name:sa\nstatement:Login failed [CLIENT: 10.0.0.9]\nadditional_information:<address>10.0.0.9</address>'
+        rows=[{'SourceName':'MSSQLSERVER','EventID':33205,'Hostname':'DB','TimeCreated':f'2026-10-01T12:00:{i:02}Z','Message':text} for i in range(10)]
+        events,_=self.read(*rows)
+        self.assertEqual({(e['kind'],e['fields']['sourceip'],e['fields']['user']) for e in events.values()},{('Login failed','10.0.0.9','sa')})
+        self.assertIn('RL30',{h['rule'] for h in analyze(events)})
+
 class Checks(unittest.TestCase):
     def test_pairs(self):
         for name,bad,good in PAIRS:
@@ -258,6 +349,15 @@ class Checks(unittest.TestCase):
         ask=lambda i,kind='0x17':ev('Kerberos service ticket',channel='security',servicename=f's{i}',ticketencryptiontype=kind,status='0x0',targetusername='ana',t=i)
         self.assertIn('RL122',ids(*map(ask,range(4))))
         self.assertNotIn('RL122',ids(*(ask(i,'0x12') for i in range(9))))
+    def test_many_machines_asked_for(self):
+        ask=lambda i,who='ana@LAB':sec('Kerberos service ticket',servicename=f'PC{i}$',ticketencryptiontype='0x12',status='0x0',targetusername=who,sourceip='10.0.0.1',t=i)
+        self.assertIn('RL152',ids(*map(ask,range(8))))
+        self.assertNotIn('RL152',ids(*map(ask,range(7))))
+        self.assertNotIn('RL152',ids(*(ask(i,'PC9$@LAB') for i in range(20))))
+    def test_engine_start_is_not_a_second_lead(self):
+        cmd='powershell -w hidden -ep bypass -file a.ps1'
+        t=table(run(cmd,image=PS),ev('Script engine started',channel='powershell',image='powershell.exe',commandline=cmd,t=1))
+        self.assertEqual([h['rule'] for h in analyze(t)].count('RL67'),1)
     def test_short_lived_account(self):
         a,b=(ev(k,channel='security',targetusername='eve',t=t) for k,t in (('Account created',0),('Account deleted',300)))
         self.assertIn('RL123',ids(a,b))
@@ -290,10 +390,13 @@ class Fast(Folder):
         log.event(7045,{'ServiceName':'a','ImagePath':'b'},provider='Service Control Manager')
         log.event(999,{'a':'b'})
         whole=log.bytes()
+        bare=Log(bare=True)
+        for i in range(4):
+            bare.event(1,start(i+1,i,'C:\\a.exe','a'))
         sys.path.insert(0,str(Path(__file__).with_name('fast')))
         import same
         tool=evidence.fast_reader()
-        for i,raw in enumerate((whole,whole[:4096+700],whole[:5000]+b'\xff'*40+whole[5040:])):
+        for i,raw in enumerate((whole,bare.bytes(),whole[:4096+700],whole[:5000]+b'\xff'*40+whole[5040:])):
             self.assertEqual(same.compare(self.file(f'{i}.evtx',raw),raw,tool)[0],'')
 
 class Page(Folder):

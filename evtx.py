@@ -223,6 +223,16 @@ class Chunk:
                 values.append((kind,value(kind,b[start:start+length])))
             start+=length
         return ('tpl',items,values),start
+    def whole(self,p,end):
+        # Some exports write records without a template. Those omit two header bytes, and read the
+        # usual way they give nonsense, with or without an error.
+        try:
+            items=self.tree(p,end)[0]
+            if any(i[0]=='tpl' or i[:2]==('el','Event') for i in items if isinstance(i,tuple)):
+                return items
+        except (Damaged,struct.error,IndexError):
+            pass
+        return self.tree(p,end,0,True)[0]
     def fragment(self,p,end,depth):
         # Fragments normally hold a template. Bare elements omit two header bytes.
         try:
@@ -340,7 +350,7 @@ def records(raw,notes,wanted=None,offsets=None):
                     last=notes['last']=stored
                     p+=size
                     continue
-                items,_=chunk.tree(p+24,p+size-4)
+                items=chunk.whole(p+24,p+size-4)
                 top=ET.Element('top')
                 build(items,(),top,[NODES,LETTERS])
                 if not len(top):

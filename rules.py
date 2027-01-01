@@ -37,6 +37,7 @@ START={'Start','Process audit'}
 FILE={'File created/overwritten'}
 REG={'Registry value','Registry rename'}
 SCRIPT={'Script text','Script command'}
+ENGINE={'Script engine started'}
 SERVICE={'Service installed'}
 RULES=[]
 
@@ -72,16 +73,16 @@ def _(v): return v.parent in WEB and v.name in SHELLS|UNIXSHELLS
 ENCODED=rx(r'\s[-/](?:e|ec|en|enc|enco|encod|encode|encoded\w*)\s+[\'"]?[a-z0-9+/]{24,}')
 @rule('RL12',MEDIUM,'T1059.001','PowerShell ran an encoded command',
       'The command text was hidden with encoding. Some management software also does this.',
-      'Decode the text (base64, UTF-16) and read it before deciding.',START)
+      'Decode the text (base64, UTF-16) and read it before deciding.',START|ENGINE)
 def _(v): return 'powershell' in v.cmd+v.name and ENCODED(v.cmd)
 
 FETCH=re.compile(r'downloadstring|downloadfile|downloaddata|invoke-webrequest|invoke-restmethod|\biwr\b|\birm\b|start-bitstransfer|net\.webclient|xmlhttp|winhttprequest',re.I)
 RUN=rx(r'\biex\b|invoke-expression|start-process|reflection\.assembly|scriptblock\]::create|shellexecute|\.exec\(')
 @rule('RL13',HIGH,'T1059.001','Script downloaded content and ran it',
       'The same script text fetches something and executes it. Some installers use this form.',
-      'Check the address it contacted and whether anyone meant to install software.',START|SCRIPT)
+      'Check the address it contacted and whether anyone meant to install software.',START|ENGINE|SCRIPT)
 def _(v):
-    s=v.cmd if v.kind in START else v.get('scriptblocktext') or v.get('payload')
+    s=v.cmd if v.kind in START|ENGINE else v.get('scriptblocktext') or v.get('payload')
     # Library files mention both far apart, so the two must sit close together.
     return len(s)<20000 and any(RUN(s[max(0,m.start()-300):m.end()+300]) for m in FETCH.finditer(s))
 
@@ -196,8 +197,8 @@ def _(v):
         return not v.get('targetusername').endswith('$')
     return v.name in NET and re.search(r'\buser\b.*/add',v.cmd) or not v.win and v.name in ('useradd','adduser') and not re.search(r'--system|\s(?:-r|-D|-d)(?:\s|$)|--defaults',v.cmd)
 
-ADMINS=rx(r'^S-1-5-32-(?:544|548|549|551)$|^S-1-5-21-.*-(?:512|518|519|520)$')
-GROUPS=rx(r'^(?:sudo|wheel|root|adm|docker|administrators|domain admins|enterprise admins)$')
+ADMINS=rx(r'^S-1-5-32-(?:544|548|549|551)$|^S-1-5-21-.*-(?:512|518|519|520|526|527)$|^S-1-5-32-578$')
+GROUPS=rx(r'^(?:sudo|wheel|root|adm|docker|administrators|domain admins|enterprise admins|schema admins|dnsadmins|key admins|enterprise key admins|group policy creator owners|organization management|exchange windows permissions|exchange trusted subsystem)$')
 @rule('RL24',HIGH,'T1098','Account given administrator rights',
       'Membership of a powerful group changed.',
       'Confirm the change and who made it. Check what the account did next.',{'Group member added','Registry value'}|START)
@@ -213,8 +214,15 @@ SENSORS=r'(?:windefend|sense|mpssvc|sysmon|eventlog|msmpeng|wscsvc)'
 @rule('RL25',HIGH,'T1562','Protection or logging switched off',
       'Security software, the firewall or logging was turned off or told to ignore something.',
       'Ask who did it and why. Turn it back on and check what happened while it was off.',
-      START|SCRIPT|REG|{'Registry object','Protection off','Protection changed','Audit policy changed'})
+      START|SCRIPT|REG|{'Registry object','Protection off','Protection changed','Audit policy changed','Firewall setting changed','Database change'})
 def _(v):
+    if v.kind=='Firewall setting changed':
+        return re.search(r'enable windows firewall|windows defender firewall',v.get('settingtype').lower()) and v.get('settingvalue').lower() in ('no','off')
+    if v.kind=='Database change':
+        return re.search(r'\b(?:drop|alter) (?:server|database) audit\b(?![^;]*state *= *on)',v.get('message').lower())
+    # Windows stops logging when this key exists.
+    if re.search(r'\\control\\minint$',v.get('targetobject').lower()):
+        return not v.get('eventtype').lower().startswith('delete')
     if v.kind=='Protection off':
         return True
     if v.kind=='Protection changed':
@@ -228,11 +236,14 @@ def _(v):
     if v.kind in REG:
         name,data=v.get('targetobject').lower(),v.get('details').lower()
         return (re.search(r'\\disable(?:antispyware|antivirus|realtimemonitoring|behaviormonitoring|ioavprotection)$',name) and data.endswith(('1)','1'))
-            or 'windows defender\\exclusions\\' in name or name.endswith('\\enablefirewall') and data.endswith(('0)','0')))
+            or 'windows defender\\exclusions\\' in name
+            or re.search(r'\\services\\eventlog\\(?:security|system|application)\\file$',name) and not re.search(r'^(?:%systemroot%|c:\\windows)\\system32\\(?:winevt\\logs|config)\\[\w ]+\.evtx?$',data)
+            or name.endswith('\\enablefirewall') and data.endswith(('0)','0')))
     s=v.script()
     if v.kind in SCRIPT and 'cmdletbinding' in s and 'function' in s:
         return False
-    return re.search(r'set-mppreference.*-disable\w+ (?:\$true|1)|add-mppreference.*-exclusion|advfirewall .*state off|firewall set opmode.*disable|'
+    return re.search(r'set-mppreference.*-(?:disable\w+ (?:\$true|1)|(?:enablecontrolledfolderaccess|enablenetworkprotection|puaprotection|mapsreporting) (?:disabled?|0)\b)|set-netfirewallprofile\b.*-enabled:? *(?:\$?false|0)\b|'
+                     r'(?:stop|set)-service\b.*\b'+SENSORS+r'\b|wevtutil\S* (?:sl|set-log) .*/(?:e|enabled|lfn|logfilename):(?!true)|reg(?:\.exe)?"? add .*\\control\\minint\b|add-mppreference.*-exclusion|advfirewall .*state off|firewall set opmode.*disable|'
                      r'(?:sc|net1?|taskkill)(?:\.exe)?"? .*(?:stop|config|delete|/im).*'+SENSORS+r'|auditpol\S* .*(?:/clear|disable)|fltmc\S* unload|amsiinitfailed|amsiutils|'
                      r'\bsetenforce 0\b|\bufw disable\b|auditctl -(?:d|e ?0)\b|iptables (?:-f|--flush)\b|systemctl (?:stop|disable|mask)(?: --now)? \S*(?:auditd|rsyslog|syslog|suricata|falco|clamav|apparmor|ufw|firewalld|fail2ban|wazuh|osquery|crowdsec)',s)
 
@@ -259,11 +270,11 @@ def _(v):
         return re.search(r'psexe[cs]|paexec|remcom|csexec|\\winexesvc',v.get('pipename'),re.I)
     return (v.parent in ('wmiprvse.exe','wsmprovhost.exe','winrshost.exe','psexesvc.exe') and v.name in SHELLS-{'rundll32.exe','hh.exe'}
         or v.parent=='mmc.exe' and v.name in ('cmd.exe','powershell.exe') and re.search(r'/c |127\.0\.0\.1',v.cmd)
-        or v.name=='psexesvc.exe' or re.search(r'\\\\127\.0\.0\.1\\(?:admin|c)\$\\',v.cmd)
+        or v.name=='psexesvc.exe' or re.search(r'\\\\127\.0\.0\.1\\(?:admin|c)\$\\',v.cmd+v.get('parentcommandline').lower())
         or v.name=='wmic.exe' and re.search(r'/node:.*process call create',v.cmd)
         or v.parent=='services.exe' and re.search(r'cmd(?:\.exe)?"? /[qc].*echo .*\\pipe\\|%comspec%',v.cmd))
 
-AUTORUN=rx(r'\\currentversion\\winlogon\\(?:shell|userinit|notify|taskman)|image file execution options\\[^\\]+\\(?:debugger|globalflag)|silentprocessexit\\|appinit_dlls|appcertdlls|active setup\\installed components\\.*stubpath|\\control\\lsa\\(?:authentication packages|security packages|notification packages)|\\print\\monitors\\|\\currentversion\\windows\\(?:load|run)$|\\environment\\userinitmprlogonscript|\\command processor\\autorun|\\scrnsave\.exe|\\services\\ntds\\directoryserviceextpt|\\services\\[^\\]+\\parameters\\servicedll$|\\grouppolicy\\pendinggpos\\path')
+AUTORUN=rx(r'\\currentversion\\winlogon\\(?:shell|userinit|notify|taskman)|image file execution options\\[^\\]+\\(?:debugger|globalflag)|silentprocessexit\\|appinit_dlls|appcertdlls|active setup\\installed components\\.*stubpath|\\control\\lsa\\(?:authentication packages|security packages|notification packages)|\\print\\monitors\\|\\currentversion\\windows\\(?:load|run)$|\\environment\\userinitmprlogonscript|\\command processor\\autorun|\\scrnsave\.exe|\\services\\ntds\\directoryserviceextpt|\\services\\[^\\]+\\parameters\\servicedll$|\\grouppolicy\\pendinggpos\\path|\\cryptsipdll\w+\\\{[^}]+\}\\dll$')
 NORMAL=re.compile(r'^(?:explorer\.exe|(?:c:\\windows\\system32\\)?userinit\.exe,?|\(empty\)|(?:c:\\windows|%systemroot%)\\system32\\[\w.]+)$').search
 @rule('RL32',MEDIUM,'T1547','Hidden start-up place changed',
       'A place that Windows reads at start or login was changed.',
@@ -271,7 +282,10 @@ NORMAL=re.compile(r'^(?:explorer\.exe|(?:c:\\windows\\system32\\)?userinit\.exe,
 def _(v):
     if v.kind in FILE:
         return v.win and re.search(r'\\start menu\\programs\\startup\\[^\\]+$|\\wbem\\mof\\',v.get('targetfilename'),re.I) and not v.get('targetfilename').lower().endswith('desktop.ini')
-    return AUTORUN(v.get('targetobject')) and not v.get('targetobject').lower().startswith('hklm\\schema\\') and not NORMAL(v.get('details').lower()) and not (
+    # A debugger entry names another program on purpose, so a Windows program there is not normal.
+    normal=NORMAL(v.get('details').lower()) and not re.search(r'\\image file execution options\\.*\\debugger$',v.get('targetobject').lower())
+    return AUTORUN(v.get('targetobject')) and not v.get('targetobject').lower().startswith('hklm\\schema\\') and not normal and not (
+        'cryptsipdll' in v.get('targetobject').lower() and not re.match(r'(?!c:\\program files)(?:[a-z]:|\\)\\',v.get('details').lower())) and not (
         'active setup' in v.get('targetobject').lower() and re.search(r'^"?c:\\program files',v.get('details').lower()))
 
 HIJACK=rx(r'\\(?:ms-settings|mscfile|exefile|folder|launcher\.systemsettings|appx\w*)\\shell\\(?:open|runas)\\command|\\app paths\\control\.exe|\\environment\\(?:windir|systemroot|cor_profiler)|\\volatile environment\\(?:windir|systemroot)')
@@ -337,7 +351,7 @@ def _(v): return re.search(r'\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|txt|csv|zip|rt
 def _(v): return v.get('signed').lower()=='false' or v.f.get('signaturestatus','valid').lower() not in ('valid','')
 
 TOOLKIT=re.compile(r'invoke-(?:mimikatz|shellcode|reflectivepe|bloodhound|kerberoast|psinject|dllinjection|tokenmanipulation|powershelltcp|obfuscation|wmiexec|smbexec|ninjacopy|dcsync|allchecks|portscan|userhunter|sharefinder)|powersploit|powerview|get-gpppassword|get-keystrokes|out-minidump|amsiutils|'
-                   r'virtualalloc.{0,2000}createthread|io\.compression\.(?:gzip|deflate)stream.{0,300}frombase64string|frombase64string.{0,400}(?:iex|invoke-expression)|net\.sockets\.tcpclient.{0,1500}getstream',re.I|re.S).search
+                   r'virtualalloc.{0,2000}createthread|kerberosrequestorsecuritytoken|add-remoteregbackdoor|io\.compression\.(?:gzip|deflate)stream.{0,300}frombase64string|frombase64string.{0,400}(?:iex|invoke-expression)|net\.sockets\.tcpclient.{0,1500}getstream',re.I|re.S).search
 @rule('RL44',HIGH,'T1059.001','PowerShell text matches known attack toolkits',
       'Words that belong to well-known attack scripts appear in what PowerShell ran.',
       'Read the full script text around this time.',SCRIPT|START)
@@ -578,5 +592,10 @@ def scan(events,extra=()):
                     grouped[key]['evidence'].append(e['event'])
                 else:
                     grouped[key]=dict(rule=r['id'],level=r['level'],technique=r['technique'],title=r['title'],reason=r['why'],check=r['check'],evidence=[e['event']])
+    # PowerShell records its own start as well. That is the same thing seen twice.
+    plain=lambda key:(key[0],key[1],key[3].replace('"',''))
+    full={plain(k) for k in grouped if k[2]!='powershell.exe'}
+    for key in [k for k in grouped if k[2]=='powershell.exe' and k[3] and plain(k) in full]:
+        del grouped[key]
     import rules_more
     return [*grouped.values(),*discovery(starts),*logins(events),*rules_more.sequences(events)]

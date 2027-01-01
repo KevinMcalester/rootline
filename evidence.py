@@ -5,7 +5,7 @@ import functools, gc, hashlib, json, os, re, subprocess, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 import xml.etree.ElementTree as ET
-import audit, evtx, native, textlogs
+import audit, evtx, native, textlogs, winjson
 
 SYSMON={1:'Start',2:'File time changed',3:'Connection',4:'Sensor state changed',5:'Exit',16:'Sensor settings changed',27:'Program file blocked',29:'Program file written',6:'Driver loaded',7:'Library loaded',8:'Remote thread',
         9:'Raw disk read',10:'Process opened',11:'File created/overwritten',12:'Registry object',13:'Registry value',
@@ -24,7 +24,7 @@ SECURITY={4608:'System start',4624:'Login accepted',4625:'Login failed',4648:'Ex
           4767:'Account unlocked',4778:'Session reconnected',4779:'Session disconnected',4781:'Account renamed',
           4794:'Recovery password set',4798:'Group looked up',4799:'Group looked up',4886:'Certificate requested',
           4887:'Certificate issued',4946:'Firewall rule added',4947:'Firewall rule changed',4948:'Firewall rule deleted',
-          5142:'Share created',5144:'Share deleted',5156:'Connection',6416:'Device connected'}
+          4706:'Trust added',4882:'Certificate authority changed',4950:'Firewall setting changed',5137:'Directory entry created',5142:'Share created',5144:'Share deleted',5156:'Connection',6416:'Device connected'}
 DEFENDER={1116:'Malware found',1006:'Malware found',1015:'Malware found',1117:'Malware handled',1118:'Malware not removed',1119:'Malware not removed',
           1013:'Protection history cleared',1121:'Protection rule hit',5001:'Protection off',5007:'Protection changed',5010:'Protection off',
           5012:'Protection off',5013:'Protection change blocked'}
@@ -56,7 +56,10 @@ PROVIDERS={
  'microsoft-windows-wmi-activity':('wmi',{5861:'WMI binding'}),
  'microsoft-windows-terminalservices-remoteconnectionmanager':('rdp',{1149:'Remote desktop login'}),
  'powershell':('powershell',{800:'Script command',400:'Script engine started'}),
- 'mssqlserver':('mssql',{15457:'Database setting',18456:'Login failed'}),
+ 'mssqlserver':('mssql',{15457:'Database setting',18456:'Login failed',33205:'Database change',17115:'Database started'}),
+ 'msexchange cmdletlogs':('exchange',{1:'Mail server command',6:'Mail server command'}),
+ 'microsoft-windows-dnsserver':('dns-server',{515:'DNS entry created'}),
+ 'microsoft-windows-dns-server-service':('dns-server',{150:'DNS library failed',770:'DNS library loaded'}),
  'microsoft-windows-bits-client':('bits',{59:'Background transfer'}),
  'microsoft-windows-terminalservices-localsessionmanager':('rdp',{21:'Remote desktop login',25:'Remote desktop login',23:'Session disconnected',24:'Session disconnected'}),
 }
@@ -149,7 +152,7 @@ def shape(n,provider,ident='',computer='',record='',times=(),data=(),user=()):
     t=when(fields.get('utctime','')) or next((when(x) for x in times),'')
     if not t:
         return None
-    if loose and channel in ('mssql','powershell','application','system'):
+    if loose and channel in ('exchange','mssql','powershell','application','system'):
         fields['payload' if channel=='powershell' else 'message']='\n'.join(loose)
     e=dict(event=n,id=kind,record=record,host=host,time=t,kind=kinds[kind],guid='',parent='',provider=provider.get('Name') or '',
            product='linux' if channel=='sysmon' and 'linux' in provider.get('Name','').lower() else 'windows',channel=channel,fields=fields)
@@ -170,6 +173,20 @@ def shape(n,provider,ident='',computer='',record='',times=(),data=(),user=()):
         ip=re.search(r'([\da-fA-F.:]{3,})\]?\s*$',loose[-1] if loose else '')
         e.update(native.auth(n,host,e['time'],loose[0] if loose else '',ip[1] if ip else '',False,'mssql',e['record'],'','3'),product='windows',channel='mssql',id=kind)
         e['fields']['image']='SQL Server login'
+    elif kind==33205:
+        # The database writes its audit as lines of name:value inside one text.
+        told=dict(re.findall(r'^(action_id|server_principal_name|object_name|statement):([^\n]*)',f.get('message',''),re.M))
+        ip=re.search(r'<address>([\da-fA-F.:]{3,45})</address>|CLIENT: ([\da-fA-F.:]{3,45})\]',f.get('message',''))
+        if told.get('action_id','').strip() in ('LGIF','LGIS'):
+            ok=told['action_id'].strip()=='LGIS'
+            e.update(native.auth(n,host,e['time'],told.get('server_principal_name','').strip(),(ip[1] or ip[2]) if ip else '',ok,'mssql',e['record'],'','3'),
+                     product='windows',channel='mssql',id=kind)
+            e['fields']['image']='SQL Server login'
+        else:
+            whole=re.search(r'^statement:(.*?)(?=^additional_information:|\Z)',f.get('message',''),re.M|re.S)
+            f.update(message=whole[1].strip() if whole else '',user=told.get('server_principal_name','').strip(),image='SQL Server')
+    elif channel=='exchange':
+        f.update(message=' '.join(loose[:2]),user=loose[2] if len(loose)>2 else '',image='Exchange')
     elif kind==4688:
         f.update(image=f.get('newprocessname',''),parentimage=f.get('parentprocessname',''),creatorpid=f.get('processid',''),
                  processid=f.get('newprocessid',''),user=f.get('subjectusername',''),channel='Security')
@@ -410,6 +427,22 @@ def parse(path,raw,year,offset,start,notes,hints):
     encoding='utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig'
     # Undecodable bytes are kept visible as \\xNN. Text logs may carry them, event XML may not.
     data=raw.decode(encoding,'backslashreplace')
+    if winjson.looks_like(data):
+        total=ignored=damaged=0
+        for total,obj in enumerate(winjson.objects(data),1):
+            e=None
+            try:
+                row=winjson.record(obj)
+                e=shape(start+total,*row) if row else None
+                damaged+=obj is None
+            except ValueError:
+                damaged+=1
+            if e:
+                yield e
+            else:
+                ignored+=1
+        notes.update(total=total,ignored=ignored,damaged=damaged)
+        return
     # A login name can contain "<Event ", so sshd lines never decide the format.
     xml=not data.lstrip().startswith('{') and any(re.search(r'<Event(?=[\s>])',s) and not native.LINE.match(s)
                                                 and not audit.HEAD.match(s) for s in data.splitlines())

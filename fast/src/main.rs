@@ -665,7 +665,13 @@ fn section(b: &[u8], wanted: &Wanted, table: &[u32; 256]) -> Part {
                     return Ok(None);
                 }
             }
-            let items = chunk.tree(p + 24, p + size - 4, 0, false)?;
+            // Some exports write records without a template. Those omit two header bytes, and read the
+            // usual way they give nonsense, with or without an error.
+            let usual = |i: &Item| matches!(i, Item::Tpl(..)) || matches!(i, Item::El(name, ..) if &**name == "Event");
+            let items = match chunk.tree(p + 24, p + size - 4, 0, false) {
+                Ok(items) if items.iter().any(usual) => items,
+                _ => chunk.tree(p + 24, p + size - 4, 0, true)?,
+            };
             let mut top = Node::default();
             build(&items, &[], &mut top, &mut Left(NODES, LETTERS))?;
             Ok(Some(parts(top.children.first().ok_or(Damaged)?)))

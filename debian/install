@@ -12,6 +12,7 @@ hunts.py usr/share/rootline
 clues.py usr/share/rootline
 compare.py usr/share/rootline
 textlogs.py usr/share/rootline
+winjson.py usr/share/rootline
 investigate.py usr/share/rootline
 console.py usr/share/rootline
 ui usr/share/rootline

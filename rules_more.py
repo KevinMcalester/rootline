@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from datetime import datetime
 from urllib.parse import unquote_plus
-from rules import (HIGH,MEDIUM,LOW,START,FILE,REG,SCRIPT,SERVICE,PROGRAM,WEB,COMMAND,NET,MANAGERS,base,rule,rx,reader)
+from rules import (HIGH,MEDIUM,LOW,START,FILE,REG,SCRIPT,SERVICE,ENGINE,ODD,PROGRAM,WEB,COMMAND,NET,MANAGERS,base,rule,rx,reader)
 
 SEQUENCES=[]
 def sequence(ident,level,technique,title,why,check):
@@ -23,19 +23,20 @@ def seconds(e):
 
 @rule('RL66',MEDIUM,'T1027','Command text made hard to read',
       'Words are split up, put together from pieces or written as numbers. Some packaged scripts look like this too.',
-      'Put the pieces together and read what it really runs.',START)
+      'Put the pieces together and read what it really runs.',START|ENGINE)
 def _(v):
     raw=v.get('commandline')[:8000]
     s=raw.lower()
     return v.win and v.name in COMMAND|{'wscript.exe','mshta.exe'} and (
         len(re.findall(r'\w\^\w',raw))>=5 or len(re.findall(r'\w`\w',raw))>=5 or len(re.findall(r"""['"]\s?\+\s?['"]""",raw))>=4
+        or re.search(r'\$(?:pshome|shellid|env:comspec|env:public)\s*\[\s*\d+\s*[\],]|\$verbosepreference\.tostring\(\)\s*\[',s)
         or s.count('[char]')>=4 or len(re.findall(r'%\w+:~-?\d+',s))>=3 or len(re.findall(r'\{\d+\}',s))>=4 and ' -f' in s)
 
 HIDE=rx(r'\s[-/]w(?:i(?:n\w*)?)?\s+(?:h|1\b)')
 BYPASS=rx(r'\s[-/]e(?:p|x\w*)\s+(?:b|u)')
 @rule('RL67',MEDIUM,'T1564.003','PowerShell with a hidden window and limits ignored',
       'Both options together mean nobody should see it and the script policy does not count. Management tools do this too.',
-      'Read the script it ran and what started it.',START)
+      'Read the script it ran and what started it.',START|ENGINE)
 def _(v): return 'powershell' in v.name+v.cmd[:80] and HIDE(v.cmd) and BYPASS(v.cmd) and not re.search(r'^c:\\program files',v.get('parentimage').lower())
 
 @rule('RL68',MEDIUM,'T1482','Company directory searched from the command line',
@@ -94,8 +95,10 @@ def _(v):
 ACCESS=r'(?:sethc|utilman|osk|magnify|narrator|displayswitch|atbroker)\.exe'
 @rule('RL78',HIGH,'T1546.008','Login screen helper replaced',
       'These tools can be opened before anyone logs in. Replacing one gives a command window there.',
-      'Compare the file with a clean copy and check who changed it.',FILE|START)
+      'Compare the file with a clean copy and check who changed it.',FILE|START|REG)
 def _(v):
+    if v.kind in REG:
+        return re.search(r'\\image file execution options\\'+ACCESS+r'\\debugger$',v.get('targetobject').lower())
     if v.kind in FILE:
         return re.search(r'^c:\\windows\\system32\\'+ACCESS+'$',v.get('targetfilename').lower()) and not re.search(r'\\(?:tiworker|trustedinstaller|poqexec|svchost|dism\w*|wuauclt)\.exe$',v.path)
     return re.fullmatch(ACCESS,v.name) and v.get('originalfilename').lower() in ('cmd.exe','powershell.exe','explorer.exe') or re.search(r'\b(?:copy|move|ren|takeown|icacls)\b.*\\system32\\'+ACCESS,v.cmd)
@@ -246,6 +249,9 @@ def _(v): return v.name=='attrib.exe' and re.search(r'\+[hs]\b',v.cmd) and re.se
       'The attribute lets someone log in as, or act for, this account without knowing its password.',
       'Confirm the change with the directory team and undo it if nobody knows about it.',{'Directory changed','Computer changed'})
 def _(v):
+    # Whoever may change these two entries controls every administrator account.
+    if v.get('attributeldapdisplayname').lower()=='ntsecuritydescriptor':
+        return v.f.get('operationtype','%%14674')=='%%14674' and not v.get('subjectusername').endswith('$') and (v.get('objectdn').lower().startswith('cn=adminsdholder,') or v.get('objectclass').lower()=='domaindns')
     if v.kind=='Computer changed':
         return v.get('allowedtodelegateto') not in ('','-')
     return v.f.get('operationtype','%%14674')=='%%14674' and v.get('attributeldapdisplayname').lower() in ('msds-keycredentiallink','msds-allowedtoactonbehalfofotheridentity','msds-allowedtodelegateto','scriptpath','sidhistory') \
@@ -265,7 +271,7 @@ def _(v): return True
       'The request asks for a login certificate for another account.',
       'Revoke the certificate if it was not planned, and fix the template that allowed it.',{'Certificate requested','Certificate issued'})
 def _(v):
-    asked=re.search(r'(?:upn=|san:.*?)([\w.-]+)@',v.get('attributes').lower())
+    asked=re.search(r'(?:upn=|san:.*?)([\w.-]+)@',v.get('attributes').lower()) or re.search(r'principal name=([\w.-]+)@',v.get('subjectalternativename').lower())
     who=v.get('requester').lower().split('\\')[-1].rstrip('$')
     return asked and who and asked[1]!=who
 
@@ -291,6 +297,130 @@ def _(v): return True
 @rule('RL98',HIGH,'T1562.001','Security software found something and could not remove it',
       'Microsoft Defender says the clean-up failed, or its history was cleared.',
       'Take the machine off the network and check the file by hand.',{'Malware not removed','Protection history cleared'})
+def _(v): return True
+
+# Directory, database, mail and name server records
+
+@rule('RL133',MEDIUM,'T1098','Account added itself to a group',
+      'The person who made the change is also the one who gained from it.',
+      'Ask who approved it, and check what the group gives access to.',{'Group member added'})
+def _(v): return v.get('membersid') not in ('','-') and v.get('membersid')==v.get('subjectusersid')
+
+WEAKER={'%%2082':'works without a password','%%2091':'keeps its password in a readable form','%%2093':'may act for other accounts','%%2096':'gives out tickets without a password check','%%2098':'may act for other accounts'}
+@rule('RL134',MEDIUM,'T1098','Account settings made weaker',
+      'The account now works without a password, hands out tickets that can be guessed offline, or may act for others.',
+      'Ask why it was needed. Set it back if nobody knows.',{'Account changed','Computer changed'})
+def _(v): return not v.get('subjectusername').endswith('$') and any(x in WEAKER for x in v.get('useraccountcontrol').split())
+
+@rule('RL135',MEDIUM,'T1558.003','Service name put on a personal account',
+      'Anyone in the domain can then ask for a ticket and try to guess the password of that account offline.',
+      'Check whether a service really runs under this account. Remove the name if not.',{'Directory changed'})
+def _(v): return v.get('attributeldapdisplayname').lower()=='serviceprincipalname' and v.get('objectclass').lower()=='user' and v.f.get('operationtype','%%14674')=='%%14674' and not v.get('subjectusername').endswith('$')
+
+@rule('RL136',HIGH,'T1207','Machine registered as a domain controller by a person',
+      'A machine that pretends to be a domain controller can change any account without a normal record of it.',
+      'Confirm that a new domain controller was planned. If not, compare the directory with a backup.',{'Directory changed','Directory access','Directory entry created'})
+def _(v):
+    if v.get('subjectusername').endswith('$'):
+        return False
+    if v.kind=='Directory changed':
+        return v.get('attributeldapdisplayname').lower()=='serviceprincipalname' and v.f.get('operationtype','%%14674')=='%%14674' and re.search(r'^(?:gc/|e3514235-4b06-11d1-ab04-00c04fc2dcd2/)',v.get('attributevalue').lower())
+    if v.kind=='Directory entry created':
+        return v.get('objectclass').lower() in ('ntdsdsa','server') and 'cn=sites,cn=configuration' in v.get('objectdn').lower()
+    # Create or delete rights used on the entry that describes a domain controller.
+    try:
+        return 'f0f8ffab-1191-11d0-a060-00aa006c33ed' in v.get('objecttype').lower() and int(v.get('accessmask') or '0',0)&0x10001
+    except ValueError:
+        return False
+
+@rule('RL137',LOW,'T1484.001','Group policy changed',
+      'A policy can run programs on every machine it applies to. Administrators change policies as part of their work.',
+      'Compare the policy with its last backup.',{'Directory changed'})
+def _(v): return v.get('objectclass').lower()=='grouppolicycontainer' and v.get('attributeldapdisplayname').lower() in ('versionnumber','gpcmachineextensionnames','gpcuserextensionnames') and v.f.get('operationtype','%%14674')=='%%14674'
+
+@rule('RL138',MEDIUM,'T1484.002','Trust with another domain added',
+      'Accounts from the other domain may now be let in here.',
+      'Confirm it with the directory team.',{'Trust added'})
+def _(v): return True
+
+@rule('RL139',HIGH,'T1563.002','Remote session of somebody else taken over',
+      'The session was moved to another screen without its password. This works when the command runs as the system itself.',
+      'Call the person whose session it was and check what was done in it.',START)
+def _(v): return v.name=='tscon.exe' and re.search(r'/dest:(?!console)',v.cmd)
+
+@rule('RL140',MEDIUM,'T1021.003','Management console started for control from elsewhere',
+      'Windows started the console for another program, often on another machine, not for a person at the screen.',
+      'Look for a login from another machine just before, and for programs started by mmc.exe.',START)
+def _(v): return v.name=='mmc.exe' and re.search(r'mmc\.exe"? -embedding *$',v.cmd)
+
+@rule('RL141',MEDIUM,'T1543.003','Service created for or pointed to an unusual program',
+      'The program of the service is not in the usual folders, or it is a command tool.',
+      'Read the full path of the service and check the file.',START|SCRIPT)
+def _(v):
+    m=re.search(r'\bsc(?:\.exe)?"? (?:\\\\\S+ )?(?:create|config) .*?\bbinpath= ?(.+)|\bnew-service\b.*-binarypathname[ :]+(.+)|\\services\\[^\\]+?["\']? .*\bimagepath\b.*(?:-value|/d) +(.+)',v.script())
+    path=(next(x for x in m.groups() if x) if m else '').lstrip('\'"\\ ')
+    if not path or re.match(r'[$(]|type=',path):
+        return False
+    return ODD(path) or re.match(r'\S*\b(?:nc|ncat|netcat)\d*(?:\.exe)?\b.* -e',path) or not re.match(r'(?:\\?\?*\\)?(?:[a-z]:\\(?:program files|windows|progra~)|%(?:programfiles|windir|systemroot|programw6432)|systemroot|system32|syswow64)',path)
+
+@rule('RL142',MEDIUM,'T1197','Program or script fetched with the transfer service',
+      'Windows update traffic uses the same service, so the download blends in. Some setup scripts use it as well.',
+      'Check the address and the saved file, and whether it ran.',START|SCRIPT)
+def _(v):
+    s=v.script()
+    return v.kind in SCRIPT and re.search(r'start-bitstransfer\b.*https?://.*\.(?:ps1|bat|vbs|hta|exe|dll|scr)\b',s) and not re.search(r'\bfunction ',s) or v.name=='bitsadmin.exe' and re.search(r'/(?:transfer|addfile)\b.*https?://',v.cmd)
+
+@rule('RL143',HIGH,'T1068','Printer port that writes a program file',
+      'A weakness in the Windows print service lets such a port write files anywhere.',
+      'Remove the port, check the file it names and install the missing updates.',SCRIPT|START|REG)
+def _(v):
+    if v.kind in REG:
+        return re.search(r'\\currentversion\\ports\\[^\0]*\\[^\\]*\.(?:dll|exe|sys)$',v.get('targetobject').lower())
+    return re.search(r'add-printerport\b.*-name[ :]+["\']?\S*\\\S*\.(?:dll|exe|sys|bat|ps1)\b',v.script())
+
+@rule('RL144',HIGH,'T1210','Machine password reset without a login',
+      'Somebody without an account changed the password of a computer. A known weakness of domain controllers allows this.',
+      'Treat the domain as taken over until you know better. Check that all domain controllers are updated.',{'Computer changed'})
+def _(v): return v.get('subjectusername').lower()=='anonymous logon' and v.get('passwordlastset') not in ('','-')
+
+@rule('RL145',HIGH,'T1574','Name server told to load an extra library',
+      'The DNS service runs on domain controllers with full rights, and the library gets the same rights.',
+      'Check the setting ServerLevelPluginDll and the file it names.',{'DNS library failed','DNS library loaded'}|REG|START)
+def _(v):
+    if v.kind in REG:
+        return v.get('targetobject').lower().endswith('\\services\\dns\\parameters\\serverlevelplugindll') and v.get('details') not in ('','(Empty)')
+    return v.kind not in START or re.search(r'dnscmd\S* .*/serverlevelplugindll +\S',v.cmd)
+
+@rule('RL146',MEDIUM,'T1557','Name entry that answers for every name',
+      'A wildcard entry sends all unknown names to one address, which can catch logins meant for other machines.',
+      'Check the address and who added it.',{'DNS entry created'})
+def _(v): return v.get('name').startswith('*')
+
+@rule('RL147',HIGH,'T1098','Database account or role given more rights',
+      'A disabled administrator login was switched on, or a login was put in a powerful role.',
+      'Confirm it with whoever runs the database.',{'Database change'})
+def _(v):
+    s=v.get('message').lower()
+    return re.search(r'alter login \[?sa\]? enable|alter server role \[?(?:sysadmin|securityadmin|serveradmin)\]? add member|sp_addsrvrolemember|alter role \[?(?:db_owner|db_securityadmin|db_accessadmin)\]? add member|grant (?:control server|impersonate any login)',s)
+
+@rule('RL148',MEDIUM,'T1505.001','Database started in single-user mode',
+      'In this mode any administrator of the machine becomes administrator of the database. It is also used for repairs.',
+      'Check who restarted the database and why.',{'Database started'})
+def _(v): return re.search(r'(?:^|\s)-m\b',v.get('message'))
+
+@rule('RL149',HIGH,'T1505.002','Mail server add-on installed or mailbox taken out',
+      'An add-on sees every message that passes. An export copies a whole mailbox to a file.',
+      'Check the file it names and the account that ran the command.',{'Mail server command'}|SCRIPT)
+def _(v): return re.search(r'^(?:install-transportagent|new-mailboxexportrequest|new-managementroleassignment\b.*impersonation)\b',(v.get('message') or v.script()).lower().strip())
+
+@rule('RL150',MEDIUM,'T1505.002','Mail server add-on list edited',
+      'The file decides which add-ons see every message. Updates and installed add-ons change it too.',
+      'Compare the list with a known good one.',FILE)
+def _(v): return re.search(r'\\transportroles\\(?:shared|agents)\\[^\\]*agents\.config$',v.get('targetfilename').lower()) and not re.search(r'\\(?:msiexec|setup|exsetup|exsetupui|w3wp)\.exe$',v.path)
+
+@rule('RL151',MEDIUM,'T1649','Rights on the certificate authority changed',
+      'Whoever manages it can hand out certificates that work as a login for any account.',
+      'Read the new rights. Nobody but the certificate team should be in the list.',{'Certificate authority changed'})
 def _(v): return True
 
 # Linux and containers
@@ -344,8 +474,11 @@ def _(v):
 TOOLS=rx(r'(?:^|[\\/ "\'=])(?:linpeas|winpeas\w*|linenum|pspy(?:32|64)?s?|linux-exploit-suggester|lse\.sh|seatbelt|sharpup|rubeus|certify|certipy(?:-ad)?|sharphound|azurehound|bloodhound(?:-python)?|crackmapexec|netexec|nxc|secretsdump|psexec\.py|wmiexec|smbexec|atexec|dcomexec|ntlmrelayx|petitpotam|coercer|responder|kerbrute|lazagne|pypykatz|sharpview|inveigh|snaffler|sharpdpapi|evil-winrm|hydra|medusa|sqlmap|msfconsole|msfvenom|sliver-client|godpotato\w*|juicypotato\w*|printspoofer\w*|sweetpotato|roguepotato)(?:\.exe|\.py|\.sh|\.ps1)?(?:["\' ]|$)')
 @rule('RL112',HIGH,'T1588.002','Well-known security testing tool ran',
       'The name belongs to a tool used in break-ins and in permitted tests. Names can be shared by other software.',
-      'Ask whether a test was planned. If not, treat it as real.',PROGRAM)
-def _(v): return TOOLS(v.name) or v.name in COMMAND|{'sh','bash','dash','zsh','python','python3','perl','sudo'} and not v.cmd.startswith(('grep','man ')) and TOOLS(' '.join(v.cmd.split(' ')[:4]))
+      'Ask whether a test was planned. If not, treat it as real.',PROGRAM|SERVICE|REG)
+def _(v):
+    if v.kind in SERVICE|REG:
+        return re.search(r'\bmimi(?:katz|drv)\b',v.get('servicename').lower()+' '+v.get('imagepath').lower()) or re.search(r'\\services\\mimi(?:katz|drv)\\',v.get('targetobject').lower())
+    return TOOLS(v.name) or v.name in COMMAND|{'sh','bash','dash','zsh','python','python3','perl','sudo'} and not v.cmd.startswith(('grep','man ')) and TOOLS(' '.join(v.cmd.split(' ')[:4]))
 
 @rule('RL113',MEDIUM,'T1053.003','Scheduled job sent in from another command',
       'The list of scheduled jobs was replaced without an editor. Setup scripts do this too.',
@@ -478,6 +611,29 @@ def _(events):
         image=es[0]['fields'].get('image','').lower()
         if re.search(USERDIR+r'|^/(?:tmp|var/tmp|dev/shm|home)/',image) and not re.search(r'\\appdata\\local\\(?:microsoft|google|programs|discord|slack)|^c:\\programdata\\microsoft\\',image) or base(image) in COMMAND|{'rundll32.exe','regsvr32.exe','mshta.exe','wscript.exe','cscript.exe','bash','sh','nc'}:
             yield f'{shown[1]} contacted {shown[2]} {n} times, every {shown[4]}, with {shown[5]} spread.',[e['event'] for e in es[:400]]
+
+@sequence('RL152',MEDIUM,'T1018','One account reached for many machines at once',
+          'It asked for tickets to, or opened the shares of, many machines within two minutes. Backup and management tools do this by design.',
+          'Check whether the account belongs to such a tool. If it is a person, ask them.')
+def _(events):
+    groups=defaultdict(list)
+    for e in events:
+        f=e['fields']
+        who=(f.get('targetusername') if e['kind']=='Kerberos service ticket' else f.get('subjectusername') or '').lower()
+        if not who or who.split('@')[0].endswith('$') or f.get('sourceip','') in ('','-','127.0.0.1','::1'):
+            continue
+        if e['kind']=='Kerberos service ticket' and f.get('servicename','').endswith('$') and f.get('status','0x0')=='0x0':
+            groups['tickets',who,f['sourceip']].append((seconds(e),e['event'],f['servicename'].lower()))
+        elif e['kind']=='Share access' and f.get('sharename','').lower().endswith('\\ipc$'):
+            groups['shares',who,f['sourceip']].append((seconds(e),e['event'],e['host']))
+    for (what,who,source),rows in groups.items():
+        best=None
+        for a,b in windows(rows,120):
+            names={r[2] for r in rows[a:b]}
+            if len(names)>=(8 if what=='tickets' else 5) and (not best or len(names)>best[0]):
+                best=len(names),[r[1] for r in rows[a:b]]
+        if best:
+            yield f'{who} at {source}: {what} of {best[0]} machines within two minutes.',best[1][:400]
 
 @sequence('RL122',HIGH,'T1558.003','One account asked for many service tickets',
           'Old-style tickets for many services can be taken away and guessed offline. Some scanners do it too.',

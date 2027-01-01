@@ -8,7 +8,9 @@ def utf(s):
     return s.encode('utf-16-le')
 class Log:
     """Writes a small .evtx file, so the reader is tested without anyone's real logs."""
-    def __init__(self):
+    def __init__(self,bare=False):
+        # Some exports leave out the two bytes that tie an element to a template.
+        self.bare=bare
         self.b=bytearray(512)
         self.count=0
     def name(self,s):
@@ -16,7 +18,7 @@ class Log:
     def put(self,b):
         self.b+=b
     def element(self,name,attrs=(),inside=None):
-        self.put(bytes([0x41 if attrs else 1])+b'\0\0'+b'\0\0\0\0')
+        self.put(bytes([0x41 if attrs else 1])+(b'' if self.bare else b'\0\0')+b'\0\0\0\0')
         self.put(self.name(name))
         if attrs:
             at=len(self.b)
