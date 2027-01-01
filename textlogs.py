@@ -81,7 +81,7 @@ def system(data,year=None,offset=None):
     events={}
     for n,line in enumerate(data.splitlines(),1):
         if line.lstrip().startswith('{'):
-            obj=json.loads(line)
+            obj=native.journal(line)
             if not isinstance(obj,dict):
                 continue
             # A kernel line has no program name. Everything else must carry the one journald recorded itself.

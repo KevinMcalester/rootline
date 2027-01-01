@@ -308,6 +308,12 @@ class Json(Folder):
         row={'TimeGenerated':'2026-10-01T12:00:00Z','Provider':'Microsoft-Windows-Sysmon','Computer':'LAB','EventID':1,'EventData':'<!DOCTYPE a [<!ENTITY b "c">]><EventData/>'}
         with self.assertRaises(ValueError):
             self.read(row)
+    def test_odd_input_is_refused_or_read(self):
+        one='{"EventID":1,"SourceName":"Microsoft-Windows-Sysmon","Hostname":"x"}\n'
+        for bad in ('{"a":'*50000,'['*100000,one+'{'*100000,'{"Event":{"System":[1]}}','{"winlog":{"provider_name":"PowerShell","event_id":{"a":1}}}','[]',
+                    '{"EventID":"x","SourceName":"PowerShell","Hostname":"h"}','{"System":{"Provider":"a","EventID":[1],"TimeCreated":7}}'):
+            with self.subTest(bad[:40]),self.assertRaises(ValueError):
+                self.read(bad)
     def test_database_audit(self):
         text='action_id:LGIF\nserver_principal_name:sa\nstatement:Login failed [CLIENT: 10.0.0.9]\nadditional_information:<address>10.0.0.9</address>'
         rows=[{'SourceName':'MSSQLSERVER','EventID':33205,'Hostname':'DB','TimeCreated':f'2026-10-01T12:00:{i:02}Z','Message':text} for i in range(10)]

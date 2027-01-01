@@ -24,11 +24,17 @@ LINE=re.compile(r'^(\d{4}-\d\d-\d\d[T ]\S+|[A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d
 LOGIN=re.compile(r'^(Failed|Accepted) (?:password|publickey|keyboard-interactive(?:/pam)?) for (invalid user )?(.*) from (\S+) port \d+(?: ssh2)?(?:: .*)?$')
 REPEAT=re.compile(r'^message repeated (\d{1,9}) times: \[ (.*)\]$')
 
+def journal(line):
+    try:
+        return json.loads(line)
+    except RecursionError:
+        raise ValueError('JSON is nested too deeply') from None
+
 def ssh(data,year=None,offset=None):
     events={}
     for i,line in enumerate(data.splitlines(),1):
         if line.lstrip().startswith('{'):
-            obj=json.loads(line)
+            obj=journal(line)
             # _COMM is recorded by journald. SYSLOG_IDENTIFIER is whatever the sender claims.
             if not isinstance(obj,dict) or (obj.get('_COMM') or obj.get('SYSLOG_IDENTIFIER')) not in SSHD:
                 continue

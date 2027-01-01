@@ -51,7 +51,8 @@ another into one story.
 
 | It reads | From |
 |---|---|
-| Windows event logs (`.evtx`) on any system, or exported XML | Sysmon, Security, System, PowerShell, Defender, Firewall, AppLocker, DNS, Task Scheduler, WMI, Remote Desktop, BITS, USB, SQL Server |
+| Windows event logs (`.evtx`) on any system, or exported XML | Sysmon, Security, System, PowerShell, Defender, Firewall, AppLocker, DNS, Task Scheduler, WMI, Remote Desktop, BITS, USB, SQL Server, Exchange |
+| Windows events saved as JSON | Winlogbeat, NXLog, evtx_dump, Velociraptor, Azure Monitor |
 | Linux audit logs (`audit.log`) | Commands with their arguments, connections, files, logins, accounts |
 | Sysmon for Linux, `auth.log`, journal JSON | Processes, logins, sudo, accounts, cron |
 | Web server logs | Apache, Nginx, IIS |
@@ -61,7 +62,7 @@ their own checksum, and jumps in the record numbers.
 
 ## What it looks for
 
-120 built-in checks, from "Office started a command tool" to "backups deleted".
+140 built-in checks, from "Office started a command tool" to "backups deleted".
 Each has a level, a [MITRE ATT&CK](https://attack.mitre.org/) technique, the
 reason it fired, a harmless explanation and what to check next. `--checks`
 lists them. `--sigma` adds rules from [SigmaHQ](https://github.com/SigmaHQ/sigma)

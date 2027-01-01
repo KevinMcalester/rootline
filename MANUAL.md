@@ -161,6 +161,9 @@ whether the account owner recognized the source. No credentials are tried.
 :   One or more files, or a folder. A folder is searched for .evtx, .xml, .log,
     .json and .jsonl files, including numbered old logs. Source numbers continue
     from file to file. Files that hold nothing usable are named and passed over.
+    Windows events saved as JSON by other tools are read too, one object per line
+    or one list: Winlogbeat, NXLog, evtx_dump, Velociraptor and the tables of
+    Azure Monitor.
     Without a selector the stories are shown.
 
 **--auto**
@@ -574,6 +577,26 @@ source numbers survive. This pairing never creates a parent edge.
 | RL130 | low | T1564.001 | Program file hidden |
 | RL131 | medium | T1059 | Several small oddities in one process tree |
 | RL132 | high | T1021 | Activity moved from one machine to another |
+| RL133 | medium | T1098 | Account added itself to a group |
+| RL134 | medium | T1098 | Account settings made weaker |
+| RL135 | medium | T1558.003 | Service name put on a personal account |
+| RL136 | high | T1207 | Machine registered as a domain controller by a person |
+| RL137 | low | T1484.001 | Group policy changed |
+| RL138 | medium | T1484.002 | Trust with another domain added |
+| RL139 | high | T1563.002 | Remote session of somebody else taken over |
+| RL140 | medium | T1021.003 | Management console started for control from elsewhere |
+| RL141 | medium | T1543.003 | Service created for or pointed to an unusual program |
+| RL142 | medium | T1197 | Program or script fetched with the transfer service |
+| RL143 | high | T1068 | Printer port that writes a program file |
+| RL144 | high | T1210 | Machine password reset without a login |
+| RL145 | high | T1574 | Name server told to load an extra library |
+| RL146 | medium | T1557 | Name entry that answers for every name |
+| RL147 | high | T1098 | Database account or role given more rights |
+| RL148 | medium | T1505.001 | Database started in single-user mode |
+| RL149 | high | T1505.002 | Mail server add-on installed or mailbox taken out |
+| RL150 | medium | T1505.002 | Mail server add-on list edited |
+| RL151 | medium | T1649 | Rights on the certificate authority changed |
+| RL152 | medium | T1018 | One account reached for many machines at once |
 
 More about the first four:
 
