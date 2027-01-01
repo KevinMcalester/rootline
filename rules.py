@@ -551,13 +551,19 @@ def logins(events):
 def scan(events,extra=()):
     """Run single-record rules, then sequences. Repeats of the same thing on one host become one lead."""
     table=defaultdict(list)
-    for r in [*RULES,*extra]:
+    for r in RULES:
         for k in r['kinds']:
             table[k].append(r)
+    extra=list(extra)
+    if extra:
+        import sigma
+        index=sigma.Index(extra)
     grouped={}
     starts=[]
     for e in events.values():
-        rules=table.get(e['kind'])
+        rules=table.get(e['kind'],())
+        if extra:
+            rules=[*rules,*index.find(e)]
         if not rules:
             continue
         v=View(e)

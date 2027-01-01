@@ -1,3 +1,9 @@
+rootline (0.7-0kali1) kali-dev; urgency=medium
+
+  * New release. Comparison with known good logs, activity across machines, faster Sigma rules and searches in the report.
+
+ -- KevinMcalester <206290634+KevinMcalester@users.noreply.github.com>  Fri, 01 Jan 2027 04:00:00 -0600
+
 rootline (0.6-0kali1) kali-dev; urgency=medium
 
   * New release. Searches, indicator lists, web server logs and more checks.

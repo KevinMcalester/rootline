@@ -43,23 +43,23 @@ jobs:
       - name: Build from source
         run: |
           mkdir build
-          git archive --prefix=rootline-0.6/ HEAD ':!debian' | gzip -n > build/rootline_0.6.orig.tar.gz
-          git archive --prefix=rootline-0.6/ HEAD | tar x -C build
-          cd build/rootline-0.6
+          git archive --prefix=rootline-0.7/ HEAD ':!debian' | gzip -n > build/rootline_0.7.orig.tar.gz
+          git archive --prefix=rootline-0.7/ HEAD | tar x -C build
+          cd build/rootline-0.7
           dpkg-buildpackage -us -uc
           lintian --display-info ../rootline_*.changes || true
           cp ../*.deb ../../out/
       - name: Build with the steps given to users
         run: |
           mkdir user
-          git archive --prefix=rootline-0.6/ HEAD | gzip > user/v0.6.tar.gz
+          git archive --prefix=rootline-0.7/ HEAD | gzip > user/v0.7.tar.gz
           cd user
-          tar xf v0.6.tar.gz
-          cd rootline-0.6
+          tar xf v0.7.tar.gz
+          cd rootline-0.7
           python3 rootline.py --help
           sudo apt-get build-dep -y ./
           dpkg-buildpackage -us -uc -b
-          sudo apt-get install -y ../rootline_0.6-0kali1_all.deb
+          sudo apt-get install -y ../rootline_0.7-0kali1_all.deb
           rootline --version
           sudo apt-get remove -y rootline
       - name: Install, use and remove it

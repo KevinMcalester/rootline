@@ -1,4 +1,4 @@
-# Rootline 0.6 · Engineering and validation notes
+# Rootline 0.7 · Engineering and validation notes
 
 ## What informed the design
 
@@ -37,6 +37,32 @@ host and distribution evidence. Neither historical incident was replayed.
 * MITRE ATT&CK [transfer strategy](https://attack.mitre.org/detectionstrategies/DET0060/), [Run keys](https://attack.mitre.org/techniques/T1547/001/), [private keys](https://attack.mitre.org/techniques/T1552/004/) and [brute force](https://attack.mitre.org/techniques/T1110/).
   These references motivate questions. Neither a match nor the selected thresholds
   represent a validated ATT&CK technique identification.
+
+## Version 0.7: what is measured and what is not
+
+On the same recordings the totals did not move: 88 of 121 and 84 of 157. The clean
+machines gave one medium lead more, 8 high and 46 medium. What is new helps in
+cases these short recordings do not contain.
+
+* **Sigma rules** are first looked up by the values they need, and only the few that
+  can match are tried. Same leads as before on three sets of records: 809, 4 and 1.
+
+  | Matching only, 2,485 rules | 0.6 | 0.7 |
+  |---|---:|---:|
+  | 4,980 attack records | 13.2 s | 2.4 s |
+  | 15,743 Sysmon records of a clean machine | 7.2 s | 1.8 s |
+  | 2,718 Security records of a clean machine | 9.7 s | 0.2 s |
+
+* **Known good logs.** Tried by cutting two clean Sysmon logs in two, 60% as good and
+  the rest as the case. 50,376 records came down to 20 new programs and 30 new parent
+  and child pairs, and 68,342 records to 33 and 38. No lead repeated, so how well it
+  quiets leads is not measured.
+* **Small oddities that add up (RL131).** No gain shown. Studied recordings hold at
+  most three of these clues in one process tree, and an installer on a clean machine
+  reached four. The limit is five, so it stays quiet. It needs longer recordings.
+* **Moves between machines (RL132).** Tested on written examples only. None of the
+  recordings holds logs of several machines.
+* **Searches in the report page** are compared with the command line in the tests.
 
 ## Version 0.6: what changed in the numbers
 
@@ -197,6 +223,14 @@ Live Linux procfs verified a child launched by the test harness and its current
 parent. An additional shell snapshot was collected. No external endpoint data
 was retrieved. Printing and downloads from the report remain unverified.
 The replay and speed figures above were measured with 0.3.
+
+## Changes in 0.7
+
+* Compare a case with logs known to be good.
+* Activity that moves between machines becomes one story.
+* A lead for many small oddities in one process tree.
+* Sigma rules several times faster.
+* The report page understands searches and can count.
 
 ## Changes in 0.6
 

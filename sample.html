@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BfLfhwI1izyekj4FYlvWF+yFb+DnscTaUw7PO1zV6yQ='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UcqrLV9xbXkXrt4laFqsLaY3tc5yQr4f1Gyha21AXdw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rootline · Investigation</title><style>:root{--ink:#132e34;--muted:#50656b;--line:#d4dfdc;--green:#086658;--paper:#f3f6f4}
 *{box-sizing:border-box}
@@ -52,10 +52,15 @@ footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font
 .story .mono{font-size:12px;color:var(--muted)}
 #notes p{background:#fff6e2;border:1px solid #ecd49c;border-radius:8px;padding:9px 14px;margin:0 0 10px}
 @media(max-width:820px){#stories{grid-template-columns:1fr}#picture{padding:14px}.bin{border-radius:1px}#strip{gap:1px}}
+#examples{margin-bottom:12px;gap:8px}#examples button{padding:5px 11px;font-size:13px;font-weight:500}
+#searchNote{color:#9b2c1f;margin:0 0 10px}#searchNote span:empty{display:none}
+#answer{overflow-x:auto;margin-bottom:14px}#answer table{border-collapse:collapse;width:100%;background:white;border:1px solid var(--line);font-size:14px}
+#answer th{text-align:left;color:var(--muted);font-size:13px}#answer th,#answer td{padding:6px 14px;border-bottom:1px solid var(--line)}#answer td:first-child{width:90px}#answer button{padding:2px 10px}
+@media print{#examples,#searchNote{display:none}}
 </style></head>
 <body><header><div class="wrap bar">
 <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 5H21L34 19H6L21 34" fill="none" stroke="#97efbb" stroke-width="3"/><g fill="#97efbb"><circle cx="6" cy="5" r="4"/><circle cx="34" cy="19" r="4"/><circle cx="21" cy="34" r="4"/></g></svg>
-<strong>ROOTLINE</strong><span class="mono">0.6</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
+<strong>ROOTLINE</strong><span class="mono">0.7</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
 <noscript>Open this report locally with JavaScript enabled, or use the CLI for a text summary.</noscript>
 <main class="wrap">
 <div class="intro"><div><div class="label" id="file"></div><h1 id="title">Evidence review</h1><div id="summary"></div></div>
@@ -66,13 +71,129 @@ footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font
 <div class="grid"><article><div class="bar"><h2>Review leads</h2><span class="grow"></span><button id="back" aria-label="Previous lead">←</button><span id="position"></span><button id="next" aria-label="Next lead">→</button></div><div id="lead"></div></article>
 <article><h2 id="pathTitle">Recorded ancestry</h2><div id="path"></div><p id="limit"></p></article></div>
 <div class="bar heading"><h2>Evidence timeline</h2><span class="grow"></span><span id="count" aria-live="polite"></span></div>
-<div class="filters"><input type="search" id="search" placeholder="Search image, user, host, IP or #event" aria-label="Search evidence">
+<div class="filters"><input type="search" id="search" placeholder="Words, or a search such as: kind=Connection dst=public | rare name,dst" aria-label="Search evidence">
 <select id="scope" aria-label="Scope"><option value="all">Entire capture</option><option value="branch">Focus activity</option><option value="lead">Selected lead</option><option value="marks">Marked rows</option></select>
 <select id="kind" aria-label="Event type"><option value="">All event types</option></select><button id="reset">Reset</button></div>
+<div class="links" id="examples"></div>
+<p id="searchNote" role="status"></p>
+<div id="answer"></div>
 <div id="rows"></div>
 <div class="bar pager"><button id="prevPage">Previous</button><span id="page"></span><button id="nextPage">Next</button></div>
 <footer><b>Source integrity</b><p id="digest"></p><p id="note"></p>UTC · Numbers refer to the original source order. Marks last until this page closes. Print includes the current page and expanded evidence only.</footer>
-</main><script type="application/json" id="data">{"source":"windows.xml","sha256":"1811e5fd9f9d62216526952ef4b6685cfa652c832226f3942b905d3bc3ab5a8c","ignored":0,"findings":[{"rule":"RL01","title":"Outbound connection followed by a file write","reason":"The same process connected to 192.0.2.45 and wrote C:\\Temp\\sample 1 s later. Timing alone cannot establish the file source.","check":"Compare proxy or flow records with the file hash and check whether the file later ran. Updaters commonly match this pattern.","evidence":[4,5],"level":"low","technique":"T1105","story":1,"score":0.5,"first":"2026-10-01T12:00:04+00:00","last":"2026-10-01T12:00:05+00:00","total":2}],"focus":4,"excluded":[],"boundary":"Missing process creation","rows":[[1,"2026-10-01T12:00:01+00:00","lab","Start","explorer.exe",{"image":"C:\\Windows\\explorer.exe","processid":"71"},1,"","00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000000"],[2,"2026-10-01T12:00:02+00:00","lab","Start","sync.exe",{"image":"C:\\Tools\\sync.exe","processid":"72"},1,"","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000001"],[3,"2026-10-01T12:00:03+00:00","lab","Start","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73"},1,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],[4,"2026-10-01T12:00:04+00:00","lab","Connection","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","destinationip":"192.0.2.45","destinationport":"443","initiated":"true"},3,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"],[5,"2026-10-01T12:00:05+00:00","lab","File created/overwritten","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","targetfilename":"C:\\Temp\\sample"},11,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000"]],"total":5,"notes":[],"path":[1,2,3],"branch":[3,4,5],"sensitive":false}</script><script>'use strict';
+</main><script type="application/json" id="data">{"source":"windows.xml","sha256":"1811e5fd9f9d62216526952ef4b6685cfa652c832226f3942b905d3bc3ab5a8c","ignored":0,"findings":[{"rule":"RL01","title":"Outbound connection followed by a file write","reason":"The same process connected to 192.0.2.45 and wrote C:\\Temp\\sample 1 s later. Timing alone cannot establish the file source.","check":"Compare proxy or flow records with the file hash and check whether the file later ran. Updaters commonly match this pattern.","evidence":[4,5],"level":"low","technique":"T1105","story":1,"score":0.5,"first":"2026-10-01T12:00:04+00:00","last":"2026-10-01T12:00:05+00:00","hosts":["lab"],"total":2}],"focus":4,"excluded":[],"boundary":"Missing process creation","rows":[[1,"2026-10-01T12:00:01+00:00","lab","Start","explorer.exe",{"image":"C:\\Windows\\explorer.exe","processid":"71"},1,"","00000000-0000-4000-8000-000000000001","00000000-0000-4000-8000-000000000000","sysmon"],[2,"2026-10-01T12:00:02+00:00","lab","Start","sync.exe",{"image":"C:\\Tools\\sync.exe","processid":"72"},1,"","00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000001","sysmon"],[3,"2026-10-01T12:00:03+00:00","lab","Start","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73"},1,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002","sysmon"],[4,"2026-10-01T12:00:04+00:00","lab","Connection","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","destinationip":"192.0.2.45","destinationport":"443","initiated":"true"},3,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000","sysmon"],[5,"2026-10-01T12:00:05+00:00","lab","File created/overwritten","fetch.exe",{"image":"C:\\Tools\\fetch.exe","processid":"73","targetfilename":"C:\\Temp\\sample"},11,"","00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000000","sysmon"]],"total":5,"notes":[],"path":[1,2,3],"branch":[3,4,5],"sensitive":false}</script><script>'use strict';
+// The search language of rootline.py --search for the records in this page. test_ui.cjs compares both.
+function searcher(events,hits){
+ const alias={cmd:['commandline','scriptblocktext','payload'],path:['image'],parent:['parentimage'],parentcmd:['parentcommandline'],
+  src:['sourceip','clientaddress','address'],dst:['destinationip'],ip:['sourceip','destinationip','clientaddress','address'],port:['destinationport'],
+  file:['targetfilename','imageloaded'],reg:['targetobject'],value:['details'],target:['targetimage'],account:['user','targetusername','targetuser','accountname'],
+  hash:['hashes','hash'],domain:['queryname'],script:['scriptblocktext','payload'],service:['servicename'],task:['taskname'],pipe:['pipename'],
+  share:['sharename'],pid:['processid'],agent:['useragent']};
+ const last=p=>p.split(/[\\/]/).at(-1);
+ const site=q=>{const p=q.toLowerCase().replace(/\.+$/,'').split('.');
+  const keep=p.length>2&&p.at(-1).length===2&&['co','com','net','org','gov','ac','edu'].includes(p.at(-2))?3:2;return p.slice(-keep).join('.')};
+ const leads=new Map(),starts=new Map();
+ for(const h of hits)for(const n of h.evidence){if(!leads.has(n))leads.set(n,[]);leads.get(n).push(h)}
+ for(const e of events)if(e[3]==='Start'&&e[8]&&!starts.has(e[2]+'\n'+e[8]))starts.set(e[2]+'\n'+e[8],e);
+ const from=k=>e=>[...new Set((leads.get(e[0])||[]).map(h=>String(h[k]??'')).filter(Boolean))].sort();
+ const own={name:e=>[last(e[5].image||'')],host:e=>[e[2]],kind:e=>[e[3]],id:e=>[String(e[6])],n:e=>[String(e[0])],time:e=>[e[1]],log:e=>[e[10]||''],
+  parentname:e=>[last(e[5].parentimage||(e[3]==='Start'&&starts.get(e[2]+'\n'+e[9])?.[5].image)||'')],
+  folder:e=>{const p=e[5].image||'';return [p.slice(0,p.length-last(p).length).replace(/[\\/]+$/,'')]},
+  ext:e=>{const f=last(e[5].targetfilename||''),i=f.lastIndexOf('.');return [i<0?'':f.slice(i+1)]},
+  hour:e=>[String(Number(e[1].slice(11,13)))],day:e=>[['sun','mon','tue','wed','thu','fri','sat'][new Date(e[1]).getUTCDay()]],date:e=>[e[1].slice(0,10)],
+  site:e=>[e[5].queryname?site(e[5].queryname):''],length:e=>[String([...(e[5].commandline||e[5].scriptblocktext||'')].length)],
+  rule:from('rule'),level:from('level'),story:from('story')};
+ const names=new Set(events.flatMap(e=>Object.keys(e[5])));
+ const values=(e,k)=>(own[k]?own[k](e):alias[k]?alias[k].map(a=>e[5][a]):[e[5][k]]).filter(v=>v!==undefined&&v!=='').map(String);
+ const fail=text=>{throw new Error(text)};
+ const wild=(text,whole)=>{const s=[...text].map(c=>c==='*'?'.*':c==='?'?'.':c.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('');return new RegExp(whole?'^(?:'+s+')$':s,'is')};
+ const v4=t=>{const p=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(t);return p&&p.slice(1).every(x=>x<256)?p.slice(1).reduce((a,x)=>a*256+Number(x),0):null};
+ const inside=(ip,net,bits)=>Math.floor(ip/2**(32-bits))===Math.floor(net/2**(32-bits));
+ const closed=[['10.0.0.0',8],['172.16.0.0',12],['192.168.0.0',16],['169.254.0.0',16],['192.0.2.0',24],['198.51.100.0',24],['203.0.113.0',24],['198.18.0.0',15],['240.0.0.0',4]].map(([a,b])=>[v4(a),b]);
+ function network(text){
+  const t=text.toLowerCase();
+  if(t==='private')return s=>{const ip=v4(s);return ip===null?/^(f[cd]|fe[89ab])[0-9a-f]{0,2}:/i.test(s):closed.some(([a,b])=>inside(ip,a,b))};
+  if(t==='public')return s=>{const ip=v4(s);return ip===null?/^[23][0-9a-f]{3}:/i.test(s)&&!/^2001:0?db8:/i.test(s):![...closed,[v4('127.0.0.0'),8],[0,8],[v4('100.64.0.0'),10]].some(([a,b])=>inside(ip,a,b))};
+  const [a,b]=text.split('/'),ip=v4(a),bits=Number(b??32);
+  if(ip===null||!(bits>=0&&bits<=32))fail('"'+text+'" is not a network this page can read');
+  return s=>{const x=v4(s);return x!==null&&inside(x,ip,bits)};
+ }
+ const pick=raw=>[...raw.matchAll(/"([^"]*)"|([^,"]+)/g)].map(m=>m[1]||m[2]||'');
+ const moment=t=>{const s=t.trim().replace(' ','T');const d=Date.parse(/T/.test(s)?(/(Z|[+-]\d\d:?\d\d)$/.test(s)?s:s+(/T\d\d$/.test(s)?':00':'')+'Z'):s);if(Number.isNaN(d))fail('"'+t+'" is not a time');return d};
+ function compare(field,op,raw){
+  const name=field.toLowerCase(),list=pick(raw);
+  if(!list.length)fail('Nothing to compare '+name+' with');
+  if(['after','since','before','until'].includes(name)&&(op===':'||op==='=')){const at=moment(list[0]),later=name==='after'||name==='since';return e=>later?Date.parse(e[1])>=at:Date.parse(e[1])<at}
+  if(!own[name]&&!alias[name]&&!names.has(name))fail('No record here has a field "'+name+'"');
+  const get=e=>values(e,name);
+  if(op==='!='){const inner=compare(field,'=',raw);return e=>!inner(e)}
+  if(op==='~'){let x;try{x=new RegExp(raw.replaceAll('"',''),'is')}catch{fail('Cannot read the pattern')}return e=>get(e).some(v=>x.test(v.slice(0,20000)))}
+  if(['<','>','<=','>='].includes(op)){
+   const number=name==='time'?Date.parse:v=>/^\s*[-+]?(0x[0-9a-f]+|\d+)\s*$/i.test(v)?Number(v):NaN,limit=name==='time'?moment(list[0]):number(list[0]);
+   if(Number.isNaN(limit))fail('"'+list[0]+'" is not a number');
+   return e=>get(e).some(v=>{const x=number(v);return op==='<'?x<limit:op==='>'?x>limit:op==='<='?x<=limit:x>=limit});
+  }
+  if(['ip','src','dst','sourceip','destinationip'].includes(name)&&list.some(v=>v.includes('/')||['public','private'].includes(v.toLowerCase()))){const nets=list.map(network);return e=>get(e).some(v=>nets.some(n=>n(v)))}
+  if(raw==='*')return e=>get(e).length>0;
+  const tests=list.map(v=>wild(v,op==='='||['id','hour','day','level','n','story'].includes(name)));
+  return e=>get(e).some(v=>tests.some(t=>t.test(v)));
+ }
+ const anywhere=text=>{const x=wild(text,false);return e=>x.test(e[3])||x.test(e[2])||x.test(e[8])||Object.values(e[5]).some(v=>x.test(String(v)))};
+ function tokens(text){
+  const re=/\s*(?:(\()|(\))|(\|)|([A-Za-z_][\w.]*)(!=|>=|<=|[:=~<>])((?:"[^"]*"|[^\s()|"])+)|"([^"]*)"|([^\s()|"]+))/y,out=[];
+  text=text.trimEnd();
+  while(re.lastIndex<text.length){
+   const at=re.lastIndex,m=re.exec(text);
+   if(!m)fail('Cannot read the search near: '+text.slice(at,at+30)+'  (is a quote missing?)');
+   out.push(m[1]||m[2]||m[3]||(m[4]?[m[4],m[5],m[6]]:m[7]!==undefined?['text',m[7]]:['word',m[8]]));
+  }
+  return out;
+ }
+ function build(toks){
+  let at=0;
+  const word=()=>at<toks.length&&toks[at][0]==='word'&&toks[at].length===2?toks[at][1].toLowerCase():'';
+  const either=()=>{const items=[both()];while(word()==='or'){at++;items.push(both())}return e=>items.some(i=>i(e))};
+  const both=()=>{const items=[one()];while(at<toks.length&&toks[at]!==')'&&word()!=='or'){if(word()==='and')at++;items.push(one())}return e=>items.every(i=>i(e))};
+  const one=()=>{
+   if(at>=toks.length)fail('The search ends too early');
+   const w=word(),t=toks[at++];
+   if(t==='('){const inner=either();if(toks[at]!==')')fail('A closing ) is missing');at++;return inner}
+   if(t===')'||w==='or'||w==='and')fail('The search has a misplaced '+(t===')'?t:t[1]));
+   if(w==='not'){const inner=one();return e=>!inner(e)}
+   if(t.length===3&&t[1]===':'&&/^(\\|\/\/)/.test(t[2]))return anywhere(t.join('').replaceAll('"',''));
+   return t.length===2?anywhere(t[1]):compare(...t);
+  };
+  if(!toks.length||toks.length===1&&word()==='*')return ()=>true;
+  const out=either();
+  if(at!==toks.length)fail('A ) has no partner');
+  return out;
+ }
+ // Returns {rows} or {rows,names,groups:[{shown,rows}]}.
+ return (text,rows=events)=>{
+  const parts=[[]];
+  for(const t of tokens(text))if(t==='|')parts.push([]);else parts.at(-1).push(t);
+  let found=rows.filter(build(parts[0])),groups=null,asked=null;
+  for(const part of parts.slice(1)){
+   const step=(part[0]?.[1]||'').toLowerCase(),arg=part.slice(1).map(t=>Array.isArray(t)?t[1]:t).join(' ').trim(),n=Number(arg);
+   if(step==='count'||step==='rare'||step==='top'){
+    if(groups)fail('Count only once');
+    asked=arg.toLowerCase().split(/[\s,]+/).filter(Boolean);
+    if(!asked.length)fail('Name what to count, for example: | count name');
+    for(const k of asked)if(!own[k]&&!alias[k]&&!names.has(k))fail('No record here has a field "'+k+'"');
+    const map=new Map();
+    for(const e of found){const shown=asked.map(k=>values(e,k)[0]||'');if(!shown.some(Boolean))continue;
+     const key=shown.join('\n').toLowerCase();if(!map.has(key))map.set(key,{shown,rows:[]});map.get(key).rows.push(e)}
+    groups=[...map.values()].sort((a,b)=>step==='rare'?a.rows.length-b.rows.length:b.rows.length-a.rows.length);
+   }else if(['min','max','first'].includes(step)){
+    if(!Number.isInteger(n)||n<1)fail(step+' needs a whole number');
+    if(step==='first'){if(groups)groups=groups.slice(0,n);else found=found.slice(0,n)}
+    else{if(!groups)fail(step+' goes after count or rare');groups=groups.filter(g=>step==='min'?g.rows.length>=n:g.rows.length<=n)}
+   }else fail('"'+step+'" works in the command line, not in this page. Here: count, rare, min, max, first');
+  }
+  return {rows:found,names:asked,groups};
+ };
+}
+if(typeof module!=='undefined')module.exports=searcher;
+'use strict';
 const $=id=>document.getElementById(id);
 const data=JSON.parse($('data').textContent);
 const events=data.rows.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:a[0]-b[0]);
@@ -112,15 +233,33 @@ function lead(){
  dest.append(links);
  if($('scope').value==='lead')filter();
 }
-function matches(e,query){
- if(!query)return true;
- if(/^#\d+$/.test(query))return e[0]===Number(query.slice(1));
- return [e[1],e[2],e[3],e[4],...Object.values(e[5]),...e.slice(6)].join(' ').toLowerCase().includes(query);
+const ask=searcher(events,hits);
+function table(found){
+ const dest=$('answer');dest.replaceChildren();
+ if(!found.groups)return;
+ const box=node('table',''),head=node('tr','');
+ for(const k of ['count',...found.names])head.append(node('th',k));
+ box.append(head);
+ for(const g of found.groups.slice(0,50)){
+  const row=node('tr',''),cell=node('td','');
+  const b=button(g.rows.length.toLocaleString(),()=>{filtered=g.rows;page=0;render();$('rows').scrollIntoView({block:'start'})});
+  b.title='Show these records';cell.append(b);row.append(cell);
+  for(const v of g.shown)row.append(node('td',v));
+  box.append(row);
+ }
+ dest.append(box);
+ if(found.groups.length>50)dest.append(node('p','50 of '+found.groups.length.toLocaleString()+' shown. Add | min 2 or a filter to narrow it down.'));
+ if(!found.groups.length)dest.append(node('p','Nothing to count in these records.'));
 }
 function filter(){
- const scope=$('scope').value, kind=$('kind').value,q=$('search').value.trim().toLowerCase();
+ const scope=$('scope').value, kind=$('kind').value,q=$('search').value.trim();
  const set=scope==='lead'?new Set(hits[pos]?.evidence||[]):scope==='marks'?marks:scope==='branch'?branch:null;
- filtered=events.filter(e=>(!set||set.has(e[0]))&&(!kind||kind===e[3])&&matches(e,q));
+ const rows=events.filter(e=>(!set||set.has(e[0]))&&(!kind||kind===e[3]));
+ put('searchNote','');
+ try{
+  const found=/^#\d+$/.test(q)?{rows:rows.filter(e=>e[0]===Number(q.slice(1)))}:ask(q,rows);
+  filtered=found.rows;table(found);
+ }catch(err){put('searchNote',err.message);return}
  page=0;render();
 }
 function reset(){ $('scope').value='all';$('kind').value='';$('search').value='';filter() }
@@ -176,7 +315,7 @@ function stories(){
   const card=button('',()=>{pos=rows[0][1];lead();$('lead').scrollIntoView({block:'center'})});
   card.className='story';
   const top=node('div','','tags');
-  top.append(node('strong','Story '+n),node('span',first[2]+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
+  top.append(node('strong','Story '+n),node('span',(h.hosts?.length>1?h.hosts.slice(0,4).join(' > '):first[2])+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
   const list=node('ul','');
   for(const [x] of rows.slice(0,6)){const li=node('li','');li.append(node('span',x.level,'level '+x.level),node('span',x.title));list.append(li)}
   if(rows.length>6)list.append(node('li','and '+(rows.length-6)+' more leads'));
@@ -219,4 +358,7 @@ $('save').onclick=()=>{
  const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify({source:data.source,sha256:data.sha256,rows},null,2)],{type:'application/json'}));
  link.download='Rootline-marked.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 };
+for(const [label,text] of [['Rarest programs','kind=Start,"Process audit" | rare name,folder'],['Talked to the internet','kind=Connection dst=public | rare name,dst'],
+ ['Sites looked up','domain=* | rare site,name'],['Logins','kind:login | count account,src,kind'],['Files written','file=* kind:file | count ext,name'],['Behind high leads','level=high']])
+ $('examples').append(button(label,()=>{reset();$('search').value=text;filter()}));
 stories();strip();lead();filter();</script></body></html>

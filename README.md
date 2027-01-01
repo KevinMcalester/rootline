@@ -37,13 +37,17 @@ At the prompt, try the built-in fictional case:
     python3 rootline.py logs/ --search "name=powershell.exe cmd:http | around 5m"
     python3 rootline.py logs/ --hunt beacons                 steady contact with one place
     python3 rootline.py logs/ --hunt all                     every ready-made search
+    python3 rootline.py logs/ --known goodlogs/              only what is new since then
     python3 rootline.py logs/ --indicators list.txt          your own addresses, names, hashes
     python3 rootline.py logs/ --search "* | count account" --csv accounts.csv
 
 A search can filter, count, find the rarest, follow parents and children, show what
 happened around a record and find quiet gaps. 27 searches are ready to use, among
 them rare programs, logins between machines, odd hours and random-looking names.
-`--hunts` lists them.
+`--hunts` lists them. The report page understands the same searches.
+
+Give it the logs of several machines and it joins activity that moved from one to
+another into one story.
 
 | It reads | From |
 |---|---|
@@ -57,7 +61,7 @@ their own checksum, and jumps in the record numbers.
 
 ## What it looks for
 
-118 built-in checks, from "Office started a command tool" to "backups deleted".
+120 built-in checks, from "Office started a command tool" to "backups deleted".
 Each has a level, a [MITRE ATT&CK](https://attack.mitre.org/) technique, the
 reason it fired, a harmless explanation and what to check next. `--checks`
 lists them. `--sigma` adds rules from [SigmaHQ](https://github.com/SigmaHQ/sigma)

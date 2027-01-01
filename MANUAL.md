@@ -1,4 +1,4 @@
-% ROOTLINE(1) Rootline 0.6 | Endpoint investigation
+% ROOTLINE(1) Rootline 0.7 | Endpoint investigation
 % Rootline
 % January 2027
 
@@ -17,6 +17,7 @@ rootline — review endpoint activity and trace recorded process ancestry
                         [--from TIME] [--to TIME] [--zone=±HHMM]
                         [--csv NEWFILE] [--json]
     python3 rootline.py CAPTURE [CAPTURE ...] --indicators FILE
+    python3 rootline.py CAPTURE [CAPTURE ...] --known GOODLOGS [...]
     python3 rootline.py --live PID [--html NEWFILE] [--json]
     python3 rootline.py --help | --version
     python3 rootline.py --manual | --checks | --hunts
@@ -185,6 +186,9 @@ whether the account owner recognized the source. No credentials are tried.
 **--indicators FILE**
 :   Also report records that hold an entry from your list.
 
+**--known PATH ...**
+:   Logs from a time or machine you trust. See KNOWN GOOD LOGS.
+
 **--from TIME**, **--to TIME**, **--zone=±HHMM**
 :   Limit leads and searches to a period in UTC. The zone is used for hour, day
     and date in searches and for the odd-hours hunt.
@@ -303,6 +307,29 @@ file names. Entries written as 203.0.113[.]7 or hxxps://bad.example are
 understood. Lines it cannot read are counted. A match becomes lead RL70. Old lists
 match innocent machines, because addresses change hands.
 
+# KNOWN GOOD LOGS
+
+    python3 rootline.py today/ --known lastmonth/
+    python3 rootline.py today/ --known lastmonth/ --search "new=* | count new,name"
+
+Rootline lists what the good logs do not show: programs, parents and children,
+services, tasks, start-up settings, sites, ports, drivers and accounts. Low and
+medium leads that the good logs show in the same way are left out and counted. High
+leads always stay. User names, identifiers and numbers in paths are ignored when
+comparing, so a new version of a program is not new.
+
+If the trouble had already begun in the good logs, the comparison hides it. Rootline
+says so when they hold high leads of their own. Updates and new software are listed
+as new too, so expect to read some ordinary entries.
+
+# SEVERAL MACHINES
+
+Give Rootline the logs of all machines at once. When an account logs in from one of
+them to another, and a program, service or task is started there within two minutes,
+that becomes lead RL132 and both sides become one story. It needs login records from
+the second machine, and Sysmon connections or the sender's name to know the first.
+The clocks of the machines should agree. --hunt movement lists all such logins.
+
 # WINDOWS EVIDENCE
 
 Copy the logs from C:\Windows\System32\winevt\Logs into a private folder, or save
@@ -404,7 +431,9 @@ Open the HTML locally in a modern browser with JavaScript enabled. Use the
 arrows to review capture-wide leads. Select evidence numbers to expand records.
 The ancestry panel stays on the initial focus. To change the tree, choose a
 new focus in the console and export a new report. Search #4 for an exact event,
-or filter by text, activity, selected lead, event type or marked rows. Each
+or filter by text, activity, selected lead, event type or marked rows. The search
+box understands the same filters as --search, with count, rare, min, max and first
+after |. Select a count to see its records. Each
 page shows at most 25 records. Reset restores the full timeline. Expand a row
 to mark it. Save marked rows downloads a JSON subset with the source digest.
 Marks are temporary. Printing covers only the current view. The complete HTML
@@ -543,6 +572,8 @@ source numbers survive. This pairing never creates a parent edge.
 | RL128 | medium | T1055.012 | Windows tool started a system program it has no use for |
 | RL129 | low | T1552.001 | Password written in a command |
 | RL130 | low | T1564.001 | Program file hidden |
+| RL131 | medium | T1059 | Several small oddities in one process tree |
+| RL132 | high | T1021 | Activity moved from one machine to another |
 
 More about the first four:
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Transparent heuristics for triage. Every match retains source ordinals."""
 import os, re
-import rules, rules_more
+import clues, rules, rules_more
 from evidence import steady
 from native import bursts, pairs
 from collections import defaultdict
@@ -75,41 +75,34 @@ def analyze(events,extra=(),indicators=None):
     for h in hits:
         for key,v in OLD.get(h['rule'],{}).items():
             h.setdefault(key,v)
-    return stories(events,hits)
+    top=clues.trees(events)
+    hits+=clues.moved(events)
+    hits+=clues.added_up(events,hits,top)
+    return stories(events,hits,top)
 
 OLD={'RL01':dict(level='low',technique='T1105'),'RL02':dict(level='medium',technique='T1547.001'),
      'RL03':dict(level='medium',technique='T1552.004'),'RL04':dict(level='high',technique='T1110')}
 WEIGHT={'high':5,'medium':2,'low':0.5}
 ORDER={'high':0,'medium':1,'low':2}
-# Long-running system programs start unrelated things, so a story does not continue above them.
-TOP=set('services.exe svchost.exe explorer.exe wininit.exe winlogon.exe userinit.exe smss.exe csrss.exe taskeng.exe '
-        'taskhostw.exe wmiprvse.exe systemd init launchd cron crond atd sshd sshd-session gnome-shell plasmashell dockerd '
-        'containerd-shim containerd-shim-runc-v2 supervisord'.split())
-
-def stories(events,hits):
+def stories(events,hits,top=None):
     """Group leads that share a process tree, then put the strongest group first."""
-    starts={}
-    for e in events.values():
-        if e['kind'] in ('Start','Process audit') and e['guid']:
-            starts.setdefault((e['host'],e['guid']),e)
-    def top(e):
-        key=e['host'],e['guid']
-        if e['fields'].get('session','4294967295')!='4294967295':
-            return e['host'],'session',e['fields']['session']
-        if not e['guid'] or e['guid'].startswith('auth:'):
-            return e['host'],'event',e['event']
-        seen={key}
-        while True:
-            row=starts.get(key)
-            up=(e['host'],row['parent']) if row and row['parent'] else None
-            owner=starts.get(up)
-            if not owner or up in seen or image(owner).lower() in TOP:
-                return key
-            seen.add(up)
-            key=up
+    top=top or clues.trees(events)
     groups=defaultdict(list)
+    # Activity that moved between machines joins the trees on both sides into one story.
+    joined={}
+    def head(k):
+        while k in joined:
+            k=joined[k]
+        return k
     for h in hits:
-        groups[top(events[h['evidence'][0]])].append(h)
+        if h['rule']=='RL132':
+            first=head(top(events[h['evidence'][0]]))
+            for n in h['evidence'][1:]:
+                other=head(top(events[n]))
+                if other!=first:
+                    joined[other]=first
+    for h in hits:
+        groups[head(top(events[h['evidence'][0]]))].append(h)
     ranked=[]
     for key,rows in groups.items():
         weights={h['rule']:WEIGHT[h['level']] for h in rows}
@@ -118,8 +111,9 @@ def stories(events,hits):
     ranked.sort(key=lambda g:g[:4])
     out=[]
     for n,(score,first,last,_,rows) in enumerate(ranked,1):
+        hosts=list(dict.fromkeys(e['host'] for e in sorted((events[k] for h in rows for k in h['evidence'][:50]),key=lambda e:(e['time'],e['event']))))
         for h in rows:
-            h.update(story=n,score=-score,first=first,last=last)
+            h.update(story=n,score=-score,first=first,last=last,hosts=hosts)
         out+=sorted(rows,key=lambda h:(ORDER[h['level']],h['evidence'][0]))
     return out
 
@@ -156,7 +150,7 @@ def report_html(report,events,commands):
     import base64, hashlib, json
     from pathlib import Path
     asset=Path(__file__).with_name('ui')
-    js=(asset/'app.js').read_text(encoding='utf8').strip()
+    js='\n'.join((asset/n).read_text(encoding='utf8').strip() for n in ('search.js','app.js'))
     styles=(asset/'style.css').read_text(encoding='utf8')
     digest=base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
     allowed='channel domain logontype creatorpid image processid parentimage user integritylevel hashes sourceip sourceport destinationip destinationport protocol initiated targetfilename targetobject queryname querystatus newname repeats targetimage grantedaccess servicename taskname targetusername targetuser group sharename relativetargetname pipename imageloaded signed url note session method status useragent referer devicedescription deviceid rulename applicationpath oldtime newtime engineversion state'.split()
@@ -168,7 +162,7 @@ def report_html(report,events,commands):
         f=e['fields']
         fields={k:safe_text(f[k])[:4000] for k in allowed if f.get(k)}
         rows.append([e['event'],e['time'],safe_text(e['host']),e['kind'],safe_text(image(e)),
-                     fields,e['id'],safe_text(e['record']),e['guid'],e['parent']])
+                     fields,e['id'],safe_text(e['record']),e['guid'],e['parent'],e['channel']])
     data={k:report[k] for k in ('source','sha256','ignored','findings','focus','excluded','boundary') if k in report}
     inside={r[0] for r in rows}
     data['findings']=[{**h,'total':len(h['evidence']),'evidence':[n for n in h['evidence'] if n in inside][:500]} for h in report['findings']]

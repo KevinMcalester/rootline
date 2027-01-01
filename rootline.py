@@ -2,18 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Rootline • endpoint evidence review."""
 from investigate import analyze, report_html, save
-import evidence, hunts, native, query
+import compare, evidence, hunts, native, query
 import argparse, json, re, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 LOGO = r"""
     o---o
-   /     \   ROOTLINE    0.6
+   /     \   ROOTLINE    0.7
   o---o---o  Process investigation
        \
         o"""
-VERSION = '0.6'
+VERSION = '0.7'
 def read(path,year=None,offset=None):
     return evidence.load(path,year,offset)
 
@@ -97,7 +97,7 @@ def describe(e,commands):
 
 def notices(report):
     """What could not be read or looks altered, in plain words."""
-    out=[]
+    out=list(report.get('compared',()))
     for s in report.get('sources',()):
         if s.get('problem'):
             out.append(f"{s['name']}: not used. {s['problem']}")
@@ -120,13 +120,20 @@ def overview(report,commands,events,limit=12,hint='Follow one with --event NUMBE
     stories={}
     for h in hits:
         stories.setdefault(h['story'],[]).append(h)
+    if report.get('fresh'):
+        lines+=['','NEW since the known good logs']
+        for what,rows in report['fresh'].items():
+            lines.append(f"  {what} ({len(rows)})")
+            lines+=[f"    #{r['event']}  {r['what'][:150]}"+(f"  x{r['count']}" if r['count']>1 else '') for r in rows[:6]]
+            if len(rows)>6:
+                lines.append(f'    and {len(rows)-6} more. See them with --search "new=*"')
     if not hits:
         return lines+['','No check matched. That does not show the machine is clean. List the records with --events.']
     count={k:sum(h['level']==k for h in hits) for k in ('high','medium','low')}
     lines+=['',f"{len(stories)} {'story' if len(stories)==1 else 'stories'} from {len(hits)} {'lead' if len(hits)==1 else 'leads'} ({count['high']} high, {count['medium']} medium, {count['low']} low). Strongest first."]
     for n,rows in list(stories.items())[:limit]:
         first=events[rows[0]['evidence'][0]]
-        lines+=['',f"STORY {n}  {first['host']}  {rows[0]['first'][:19]} to {rows[0]['last'][:19]} UTC"]
+        lines+=['',f"STORY {n}  {' > '.join(rows[0].get('hosts',[first['host']])[:4])}  {rows[0]['first'][:19]} to {rows[0]['last'][:19]} UTC"]
         for h in rows[:8]:
             e=events[h['evidence'][0]]
             more=f" and {len(h['evidence'])-1} more" if len(h['evidence'])>1 else ''
@@ -164,6 +171,8 @@ def checks():
          'RL03':('Certificate bundle referenced','certutil named a PFX or P12 file.'),
          'RL04':('Login accepted after repeated failures','Three or more failures, then a success, within five minutes.')}
     rows=[(k,OLD[k]['level'],OLD[k]['technique'],*v) for k,v in old.items()]
+    rows+=[('RL131','medium','T1059','Several small oddities in one process tree','Five or more different small things came together. Each is ordinary alone.'),
+           ('RL132','high','T1021','Activity moved from one machine to another','A login from another machine in the case, and something was started within two minutes.')]
     rows+=[(r['id'],r['level'],r['technique'],r['title'],r['why']) for r in rules.RULES]
     import rules_more
     rows+=[(s['id'],s['level'],s['technique'],s['title'],s['why']) for s in rules_more.SEQUENCES]
@@ -199,7 +208,7 @@ def period(report,rows,a):
 
 def answer(a,events,report,rows):
     """Run --search or --hunt and return the text to print."""
-    case=query.Case(events,report['findings'],zone(a.zone))
+    case=query.Case(events,report['findings'],zone(a.zone),report.get('new'))
     show=lambda e:describe(e,a.commands)
     if a.hunt and a.hunt.lower()=='all':
         if a.csv or a.json:
@@ -230,6 +239,7 @@ def main():
     p.add_argument('--hunt',metavar='NAME',help='run a ready-made search, or all of them with: all')
     p.add_argument('--hunts',action='store_true',help='list the ready-made searches')
     p.add_argument('--indicators',metavar='FILE',help='report records that contain an address, name or hash from your list')
+    p.add_argument('--known',metavar='PATH',nargs='+',help='logs known to be good: shows what is new and leaves out what is the same')
     p.add_argument('--from',dest='since',metavar='TIME',help='only leads and search results from this time on (UTC)')
     p.add_argument('--to',dest='until',metavar='TIME',help='only leads and search results before this time (UTC)')
     p.add_argument('--zone',help='your timezone for hour and day in searches, e.g. --zone=-0600')
@@ -266,6 +276,8 @@ def main():
         p.error('Use --search or --hunt with captures only, one at a time')
     if a.csv and not asking:
         p.error('--csv needs --search or --hunt')
+    if a.known and (a.console or a.live is not None):
+        p.error('Use --known with captures only')
     if a.console and (a.html or a.json or a.live is not None or a.event is not None or a.auto or a.commands):
         p.error("Console accepts only a capture and date options")
     if a.console or (len(sys.argv)==1 and sys.stdin.isatty()):
@@ -294,12 +306,22 @@ def main():
                 p.error('Provide a capture or --live PID')
             events,report = read(a.capture,a.year,a.offset)
         extra=sigma_rules(a.sigma,a.level)
+        known=None
+        if a.known:
+            good,_=read(a.known,a.year,a.offset)
+            known=compare.Known(good,analyze(good,extra))
+            del good
         order=('low','medium','high')
         report.update(findings=[h for h in analyze(events,extra,hunts.Indicators(a.indicators) if a.indicators else None) if order.index(h['level'])>=order.index(a.level)])
         rows=period(report,list(events.values()),a)
+        if known:
+            report['findings'],more=compare.review(known,events,report['findings'])
+            report.update(more)
+            report['new']=compare.new_records(known,events)
         if asking:
             print(answer(a,events,report,rows))
             return
+        report.pop('new',None)
         if a.auto and a.event is not None:
             p.error('Choose --auto or --event')
         if a.auto and report['findings']:

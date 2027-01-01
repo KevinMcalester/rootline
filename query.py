@@ -18,7 +18,7 @@ ALIAS={'cmd':('commandline','scriptblocktext','payload'),'path':('image',),'pare
 OWN={'name':'program file name','parentname':'parent program file name','folder':'folder of the program','ext':'ending of the written file',
      'kind':'record type','host':'machine','id':'Windows event number','n':'Rootline record number','time':'UTC time','hour':'hour of day 0-23',
      'day':'mon to sun','date':'calendar day','site':'last parts of a looked-up name','log':'log it came from','length':'characters in the command',
-     'rule':'lead number such as RL12','level':'level of a lead on this record','story':'story number'}
+     'rule':'lead number such as RL12','level':'level of a lead on this record','story':'story number','new':'what is new compared with --known logs'}
 SPAN=re.compile(r'^(\d+)([smhd])$')
 DAYS=('mon','tue','wed','thu','fri','sat','sun')
 
@@ -52,7 +52,8 @@ class Table:
 
 class Case:
     """Loaded records plus what is needed to answer questions about them."""
-    def __init__(self,events,findings=(),zone=None):
+    def __init__(self,events,findings=(),zone=None,new=None):
+        self.new=new or {}
         self.events=events
         self.zone=zone or timezone.utc
         self.names={k for e in events.values() for k in e['fields']}
@@ -102,6 +103,8 @@ class Case:
         elif name in ('hour','day','date'):
             t=self.local(e)
             v=str(t.hour) if name=='hour' else DAYS[t.weekday()] if name=='day' else t.date().isoformat()
+        elif name=='new':
+            return self.new.get(e['event'],[])
         elif name in ('rule','level','story'):
             return sorted({str(h[name]) for h in self.leads.get(e['event'],()) if name in h})
         else:

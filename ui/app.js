@@ -38,15 +38,33 @@ function lead(){
  dest.append(links);
  if($('scope').value==='lead')filter();
 }
-function matches(e,query){
- if(!query)return true;
- if(/^#\d+$/.test(query))return e[0]===Number(query.slice(1));
- return [e[1],e[2],e[3],e[4],...Object.values(e[5]),...e.slice(6)].join(' ').toLowerCase().includes(query);
+const ask=searcher(events,hits);
+function table(found){
+ const dest=$('answer');dest.replaceChildren();
+ if(!found.groups)return;
+ const box=node('table',''),head=node('tr','');
+ for(const k of ['count',...found.names])head.append(node('th',k));
+ box.append(head);
+ for(const g of found.groups.slice(0,50)){
+  const row=node('tr',''),cell=node('td','');
+  const b=button(g.rows.length.toLocaleString(),()=>{filtered=g.rows;page=0;render();$('rows').scrollIntoView({block:'start'})});
+  b.title='Show these records';cell.append(b);row.append(cell);
+  for(const v of g.shown)row.append(node('td',v));
+  box.append(row);
+ }
+ dest.append(box);
+ if(found.groups.length>50)dest.append(node('p','50 of '+found.groups.length.toLocaleString()+' shown. Add | min 2 or a filter to narrow it down.'));
+ if(!found.groups.length)dest.append(node('p','Nothing to count in these records.'));
 }
 function filter(){
- const scope=$('scope').value, kind=$('kind').value,q=$('search').value.trim().toLowerCase();
+ const scope=$('scope').value, kind=$('kind').value,q=$('search').value.trim();
  const set=scope==='lead'?new Set(hits[pos]?.evidence||[]):scope==='marks'?marks:scope==='branch'?branch:null;
- filtered=events.filter(e=>(!set||set.has(e[0]))&&(!kind||kind===e[3])&&matches(e,q));
+ const rows=events.filter(e=>(!set||set.has(e[0]))&&(!kind||kind===e[3]));
+ put('searchNote','');
+ try{
+  const found=/^#\d+$/.test(q)?{rows:rows.filter(e=>e[0]===Number(q.slice(1)))}:ask(q,rows);
+  filtered=found.rows;table(found);
+ }catch(err){put('searchNote',err.message);return}
  page=0;render();
 }
 function reset(){ $('scope').value='all';$('kind').value='';$('search').value='';filter() }
@@ -102,7 +120,7 @@ function stories(){
   const card=button('',()=>{pos=rows[0][1];lead();$('lead').scrollIntoView({block:'center'})});
   card.className='story';
   const top=node('div','','tags');
-  top.append(node('strong','Story '+n),node('span',first[2]+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
+  top.append(node('strong','Story '+n),node('span',(h.hosts?.length>1?h.hosts.slice(0,4).join(' > '):first[2])+'  ·  '+utc(h.first).slice(0,19)+' – '+utc(h.last).slice(11,19),'mono'));
   const list=node('ul','');
   for(const [x] of rows.slice(0,6)){const li=node('li','');li.append(node('span',x.level,'level '+x.level),node('span',x.title));list.append(li)}
   if(rows.length>6)list.append(node('li','and '+(rows.length-6)+' more leads'));
@@ -145,4 +163,7 @@ $('save').onclick=()=>{
  const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify({source:data.source,sha256:data.sha256,rows},null,2)],{type:'application/json'}));
  link.download='Rootline-marked.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
 };
+for(const [label,text] of [['Rarest programs','kind=Start,"Process audit" | rare name,folder'],['Talked to the internet','kind=Connection dst=public | rare name,dst'],
+ ['Sites looked up','domain=* | rare site,name'],['Logins','kind:login | count account,src,kind'],['Files written','file=* kind:file | count ext,name'],['Behind high leads','level=high']])
+ $('examples').append(button(label,()=>{reset();$('search').value=text;filter()}));
 stories();strip();lead();filter();

@@ -22,6 +22,8 @@ test_rule (test_evidence.Sigma.test_rule) ... ok
 test_command_line (test_evidence.Stories.test_command_line) ... ok
 test_related_leads_stay_together (test_evidence.Stories.test_related_leads_stay_together) ... ok
 test_report_hides_commands_until_asked (test_evidence.Stories.test_report_hides_commands_until_asked) ... ok
+Ran 24 tests in 12.863s
+OK
 test_boundary (test_native.Native.test_boundary) ... ok
 test_console (test_native.Native.test_console) ... ok
 test_forged_address_in_name (test_native.Native.test_forged_address_in_name) ... ok
@@ -64,6 +66,8 @@ test_repeat (test_rootline.Triage.test_repeat) ... ok
 test_sequence (test_rootline.Triage.test_sequence) ... ok
 test_stale (test_rootline.Triage.test_stale) ... ok
 test_tied (test_rootline.Triage.test_tied) ... ok
+Ran 42 tests in 2.235s
+OK (skipped=3)
 test_every_new_check_has_a_test (test_search.Checks.test_every_new_check_has_a_test) ... ok
 test_files_with_a_new_ending (test_search.Checks.test_files_with_a_new_ending) ... ok
 test_lockouts (test_search.Checks.test_lockouts) ... ok
@@ -74,7 +78,11 @@ test_short_lived_account (test_search.Checks.test_short_lived_account) ... ok
 test_sweep (test_search.Checks.test_sweep) ... ok
 test_tickets (test_search.Checks.test_tickets) ... ok
 test_search_hunt_and_files (test_search.CommandLine.test_search_hunt_and_files) ... ok
+test_version_is_the_same_everywhere (test_search.CommandLine.test_version_is_the_same_everywhere) ... ok
 test_same_answers (test_search.Fast.test_same_answers) ... ok
+test_high_leads_stay_and_are_told (test_search.Good.test_high_leads_stay_and_are_told) ... ok
+test_missing_kinds_are_told (test_search.Good.test_missing_kinds_are_told) ... ok
+test_same_and_new (test_search.Good.test_same_and_new) ... ok
 test_all_run_on_nothing_useful (test_search.Hunt.test_all_run_on_nothing_useful) ... ok
 test_beacons (test_search.Hunt.test_beacons) ... ok
 test_clock (test_search.Hunt.test_clock) ... ok
@@ -84,6 +92,7 @@ test_silence_names_other_logs (test_search.Hunt.test_silence_names_other_logs) .
 test_unknown (test_search.Hunt.test_unknown) ... ok
 test_empty (test_search.Lists.test_empty) ... ok
 test_entries (test_search.Lists.test_entries) ... ok
+test_page_and_command_line_agree (test_search.Page.test_page_and_command_line_agree) ... ok
 test_everything_printed_is_clean (test_search.Search.test_everything_printed_is_clean) ... ok
 test_filters (test_search.Search.test_filters) ... ok
 test_leads_can_be_searched (test_search.Search.test_leads_can_be_searched) ... ok
@@ -93,6 +102,7 @@ test_spreadsheet_is_safe (test_search.Search.test_spreadsheet_is_safe) ... ok
 test_steps (test_search.Search.test_steps) ... ok
 test_tree (test_search.Search.test_tree) ... ok
 test_zone (test_search.Search.test_zone) ... ok
+test_same_as_trying_every_rule (test_search.SigmaIndex.test_same_as_trying_every_rule) ... ok
 test_plain_and_wildcards_agree (test_search.SigmaWords.test_plain_and_wildcards_agree) ... ok
 test_classic_dates_need_a_year (test_search.TextLogs.test_classic_dates_need_a_year) ... ok
 test_iis (test_search.TextLogs.test_iis) ... ok
@@ -100,5 +110,7 @@ test_journal_trusts_the_recorded_program (test_search.TextLogs.test_journal_trus
 test_system (test_search.TextLogs.test_system) ... ok
 test_web (test_search.TextLogs.test_web) ... ok
 test_web_scan (test_search.TextLogs.test_web_scan) ... ok
-Ran 102 tests in 18.490s
-OK (skipped=3)
+test_moves (test_search.Together.test_moves) ... ok
+test_small_things_add_up (test_search.Together.test_small_things_add_up) ... ok
+Ran 44 tests in 7.234s
+OK

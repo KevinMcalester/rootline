@@ -48,3 +48,8 @@ footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font
 .story .mono{font-size:12px;color:var(--muted)}
 #notes p{background:#fff6e2;border:1px solid #ecd49c;border-radius:8px;padding:9px 14px;margin:0 0 10px}
 @media(max-width:820px){#stories{grid-template-columns:1fr}#picture{padding:14px}.bin{border-radius:1px}#strip{gap:1px}}
+#examples{margin-bottom:12px;gap:8px}#examples button{padding:5px 11px;font-size:13px;font-weight:500}
+#searchNote{color:#9b2c1f;margin:0 0 10px}#searchNote span:empty{display:none}
+#answer{overflow-x:auto;margin-bottom:14px}#answer table{border-collapse:collapse;width:100%;background:white;border:1px solid var(--line);font-size:14px}
+#answer th{text-align:left;color:var(--muted);font-size:13px}#answer th,#answer td{padding:6px 14px;border-bottom:1px solid var(--line)}#answer td:first-child{width:90px}#answer button{padding:2px 10px}
+@media print{#examples,#searchNote{display:none}}

@@ -5,7 +5,7 @@
 <title>Rootline · Investigation</title><style>@CSS@</style></head>
 <body><header><div class="wrap bar">
 <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 5H21L34 19H6L21 34" fill="none" stroke="#97efbb" stroke-width="3"/><g fill="#97efbb"><circle cx="6" cy="5" r="4"/><circle cx="34" cy="19" r="4"/><circle cx="21" cy="34" r="4"/></g></svg>
-<strong>ROOTLINE</strong><span class="mono">0.6</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
+<strong>ROOTLINE</strong><span class="mono">0.7</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
 <noscript>Open this report locally with JavaScript enabled, or use the CLI for a text summary.</noscript>
 <main class="wrap">
 <div class="intro"><div><div class="label" id="file"></div><h1 id="title">Evidence review</h1><div id="summary"></div></div>
@@ -16,9 +16,12 @@
 <div class="grid"><article><div class="bar"><h2>Review leads</h2><span class="grow"></span><button id="back" aria-label="Previous lead">←</button><span id="position"></span><button id="next" aria-label="Next lead">→</button></div><div id="lead"></div></article>
 <article><h2 id="pathTitle">Recorded ancestry</h2><div id="path"></div><p id="limit"></p></article></div>
 <div class="bar heading"><h2>Evidence timeline</h2><span class="grow"></span><span id="count" aria-live="polite"></span></div>
-<div class="filters"><input type="search" id="search" placeholder="Search image, user, host, IP or #event" aria-label="Search evidence">
+<div class="filters"><input type="search" id="search" placeholder="Words, or a search such as: kind=Connection dst=public | rare name,dst" aria-label="Search evidence">
 <select id="scope" aria-label="Scope"><option value="all">Entire capture</option><option value="branch">Focus activity</option><option value="lead">Selected lead</option><option value="marks">Marked rows</option></select>
 <select id="kind" aria-label="Event type"><option value="">All event types</option></select><button id="reset">Reset</button></div>
+<div class="links" id="examples"></div>
+<p id="searchNote" role="status"></p>
+<div id="answer"></div>
 <div id="rows"></div>
 <div class="bar pager"><button id="prevPage">Previous</button><span id="page"></span><button id="nextPage">Next</button></div>
 <footer><b>Source integrity</b><p id="digest"></p><p id="note"></p>UTC · Numbers refer to the original source order. Marks last until this page closes. Print includes the current page and expanded evidence only.</footer>

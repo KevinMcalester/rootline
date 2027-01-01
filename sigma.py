@@ -107,8 +107,45 @@ def field(name):
         raise Unsupported('field '+name)
     return lambda e:e['fields'].get(name)
 
+# Most rules cannot match most records. To skip them quickly, every compiled part knows its 'needs': groups
+# of single tests, at least one of each group has to be true. See Index.
+class Atom:
+    __slots__=('name','get','fn')
+    def __init__(self,name,get,fn):
+        self.name,self.get,self.fn=name,get,fn
+
+ATOMS={}
+def needs(f):
+    return getattr(f,'needs',())
+
+def with_needs(f,groups):
+    f.needs=[g for g in groups if g]
+    return f
+
+def either_needs(parts):
+    """Any of these may match, so a group is only certain when every one of them offers one."""
+    best=[min(needs(p),key=cost,default=None) for p in parts]
+    return [] if not best or None in best else [frozenset().union(*best)]
+
+# Fields whose values come back again and again are the cheapest to look up.
+RANK={k:i for i,k in enumerate('eventid provider_name image originalfilename parentimage targetimage sourceimage imageloaded servicename company description product user'.split())}
+def cost(group):
+    return max(RANK.get(a.name,50) for a in group),len(group)
+
 def test(key,value):
     """Compile one 'field|modifier: value' line."""
+    f=single(key,value)
+    name,*mods=key.split('|') if key else ['']
+    if not name or 'fieldref' in mods:
+        return f
+    name=WEBNAMES.get(name.lower(),name.lower())
+    known=repr((name,mods,value))
+    atom=ATOMS.get(known)
+    if atom is None:
+        atom=ATOMS[known]=Atom(name,field(name),f)
+    return with_needs(f,[frozenset([atom])])
+
+def single(key,value):
     name,*mods=key.split('|') if key else ['']
     get=field(name) if name else lambda e:'\n'.join(str(v) for v in e['fields'].values())
     values=value if isinstance(value,list) else [value]
@@ -193,11 +230,11 @@ def test(key,value):
 def selection(body):
     if isinstance(body,dict):
         tests=[test(k,v) for k,v in body.items()]
-        return lambda e:all(t(e) for t in tests)
+        return with_needs(lambda e:all(t(e) for t in tests),[g for t in tests for g in needs(t)])
     if isinstance(body,list):
         if all(isinstance(x,dict) for x in body):
             many=[selection(x) for x in body]
-            return lambda e:any(t(e) for t in many)
+            return with_needs(lambda e:any(t(e) for t in many),either_needs(many))
         return test('',body)
     raise Unsupported('selection')
 
@@ -220,13 +257,13 @@ def condition(text,parts):
         while peek()=='or':
             take()
             items.append(both())
-        return items[0] if len(items)==1 else lambda e:any(i(e) for i in items)
+        return items[0] if len(items)==1 else with_needs(lambda e:any(i(e) for i in items),either_needs(items))
     def both():
         items=[one()]
         while peek()=='and':
             take()
             items.append(one())
-        return items[0] if len(items)==1 else lambda e:all(i(e) for i in items)
+        return items[0] if len(items)==1 else with_needs(lambda e:all(i(e) for i in items),[g for i in items for g in needs(i)])
     def one():
         word=take()
         if word.lower()=='not':
@@ -244,9 +281,9 @@ def condition(text,parts):
             if not chosen:
                 raise Unsupported('condition names nothing')
             if word.lower()=='all':
-                return lambda e:all(f(e) for f in chosen)
+                return with_needs(lambda e:all(f(e) for f in chosen),[g for f in chosen for g in needs(f)])
             need=1 if word.lower()=='any' else int(word)
-            return lambda e:sum(bool(f(e)) for f in chosen)>=need
+            return with_needs(lambda e:sum(bool(f(e)) for f in chosen)>=need,either_needs(chosen) if need>0 else [])
         if word not in parts:
             raise Unsupported('condition')
         return parts[word]
@@ -290,7 +327,41 @@ def compile_rule(doc):
                 technique=tags[0] if tags else '',title=str(doc.get('title','Untitled'))[:120],
                 why=' '.join(str(doc.get('description','')).split())[:500],
                 check='Known harmless causes: '+'; '.join(str(k) for k in known)[:300]+'. ' if known else 'Read the full rule before deciding.',
-                kinds=kinds or ALL,test=check)
+                kinds=kinds or ALL,test=check,group=min(either_needs(conditions),key=cost,default=None),product=product,channels=channels)
+
+class Index:
+    """Finds the few rules that could match a record. The rules themselves still decide."""
+    def __init__(self,rules):
+        self.rules=rules
+        self.tables={}
+    def table(self,kind,product,channel):
+        always,fields=[],{}
+        for i,r in enumerate(self.rules):
+            if kind not in r['kinds'] or r.get('product') and r['product']!=product or r.get('channels') and channel not in r['channels']:
+                continue
+            if not r.get('group'):
+                always.append(i)
+                continue
+            for a in r['group']:
+                fields.setdefault(a.name,{}).setdefault(a,[]).append(i)
+        return always,[(next(iter(atoms)).get,list(atoms.items()),{}) for atoms in fields.values()]
+    def find(self,e):
+        key=e['kind'],e['product'],e['channel']
+        table=self.tables.get(key)
+        if table is None:
+            table=self.tables[key]=self.table(*key)
+        always,fields=table
+        found=set(always)
+        for get,atoms,seen in fields:
+            value=get(e)
+            hit=seen.get(value)
+            if hit is None:
+                if len(seen)>20000:
+                    seen.clear()
+                hit=seen[value]=frozenset(i for a,rules in atoms if a.fn(e) for i in rules)
+            if hit:
+                found|=hit
+        return [self.rules[i] for i in sorted(found)]
 
 import evidence
 ALL={k for _,kinds in evidence.PROVIDERS.values() for k in kinds.values()}|{'Start'}
