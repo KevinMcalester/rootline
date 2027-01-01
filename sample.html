@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-28Pcd97XyLuJB9GbTsCf6SAt4K2KzTpz0S0ALh+vBJA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BfLfhwI1izyekj4FYlvWF+yFb+DnscTaUw7PO1zV6yQ='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rootline · Investigation</title><style>:root{--ink:#132e34;--muted:#50656b;--line:#d4dfdc;--green:#086658;--paper:#f3f6f4}
 *{box-sizing:border-box}
@@ -55,7 +55,7 @@ footer{margin:24px 0 36px;border-top:1px solid var(--line);padding-top:18px;font
 </style></head>
 <body><header><div class="wrap bar">
 <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 5H21L34 19H6L21 34" fill="none" stroke="#97efbb" stroke-width="3"/><g fill="#97efbb"><circle cx="6" cy="5" r="4"/><circle cx="34" cy="19" r="4"/><circle cx="21" cy="34" r="4"/></g></svg>
-<strong>ROOTLINE</strong><span class="mono">0.5</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
+<strong>ROOTLINE</strong><span class="mono">0.6</span><span class="grow"></span><button id="print">Print view</button><button id="save">Save marked rows</button></div></header>
 <noscript>Open this report locally with JavaScript enabled, or use the CLI for a text summary.</noscript>
 <main class="wrap">
 <div class="intro"><div><div class="label" id="file"></div><h1 id="title">Evidence review</h1><div id="summary"></div></div>
@@ -99,7 +99,7 @@ function lead(){
  $('back').disabled=!pos; $('next').disabled=pos+1>=hits.length;
  if(!h){
   dest.append(node('h3',live?'Current process snapshot':'No matching sequence'),
-   node('p',live?'Only currently visible parents were collected. Exited processes and earlier file or network activity are unavailable.':'The four checks did not match. Verify that the necessary event types were collected before drawing conclusions.'));
+   node('p',live?'Only currently visible parents were collected. Exited processes and earlier file or network activity are unavailable.':'No check matched. That does not show the machine is clean. Verify that the necessary event types were collected before drawing conclusions.'));
   return;
  }
  const first=index.get(h.evidence[0]);

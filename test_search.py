@@ -297,6 +297,11 @@ class Fast(Folder):
             self.assertEqual(same.compare(self.file(f'{i}.evtx',raw),raw,tool)[0],'')
 
 class CommandLine(Folder):
+    def test_version_is_the_same_everywhere(self):
+        import rootline
+        here=Path(__file__).parent
+        for name in ('ui/layout.html','MANUAL.md','debian/changelog','fast/Cargo.toml'):
+            self.assertIn(rootline.VERSION,(here/name).read_text(encoding='utf8')[:1500],name)
     def call(self,*a):
         return subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('rootline.py')),*map(str,a)],capture_output=True,text=True,encoding='utf8')
     def test_search_hunt_and_files(self):

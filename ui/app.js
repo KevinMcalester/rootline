@@ -25,7 +25,7 @@ function lead(){
  $('back').disabled=!pos; $('next').disabled=pos+1>=hits.length;
  if(!h){
   dest.append(node('h3',live?'Current process snapshot':'No matching sequence'),
-   node('p',live?'Only currently visible parents were collected. Exited processes and earlier file or network activity are unavailable.':'The four checks did not match. Verify that the necessary event types were collected before drawing conclusions.'));
+   node('p',live?'Only currently visible parents were collected. Exited processes and earlier file or network activity are unavailable.':'No check matched. That does not show the machine is clean. Verify that the necessary event types were collected before drawing conclusions.'));
   return;
  }
  const first=index.get(h.evidence[0]);
