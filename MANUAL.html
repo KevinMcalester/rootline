@@ -171,9 +171,9 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">ROOTLINE(1) Rootline 0.5 | Endpoint investigation</h1>
+<h1 class="title">ROOTLINE(1) Rootline 0.6 | Endpoint investigation</h1>
 <p class="author">Rootline</p>
-<p class="date">December 2026</p>
+<p class="date">January 2027</p>
 </header>
 <h1 id="name">NAME</h1>
 <p>rootline — review endpoint activity and trace recorded process
@@ -184,9 +184,13 @@ python3 rootline.py CAPTURE [CAPTURE ...] [--auto | --event N | --events]
                     [--html NEWFILE] [--level low|medium|high]
                     [--sigma PATH] [--commands] [--json]
                     [--year YYYY --offset=±HHMM]
+python3 rootline.py CAPTURE [CAPTURE ...] --search QUERY | --hunt NAME
+                    [--from TIME] [--to TIME] [--zone=±HHMM]
+                    [--csv NEWFILE] [--json]
+python3 rootline.py CAPTURE [CAPTURE ...] --indicators FILE
 python3 rootline.py --live PID [--html NEWFILE] [--json]
 python3 rootline.py --help | --version
-python3 rootline.py --manual | --checks</code></pre>
+python3 rootline.py --manual | --checks | --hunts</code></pre>
 <p>On Windows use <strong>py -3</strong> in place of
 <strong>python3</strong>. Keep the ui directory with the Python files.
 Python 3.11 or newer is required. Check with py -3 -V or python3 -V. No
@@ -268,13 +272,27 @@ Show the source name, SHA-256, counts and selection, or release the
 loaded case from the session. Clear does not delete reports or terminal
 scrollback.
 </dd>
-<dt><strong>events</strong> / <strong>search TEXT</strong> /
+<dt><strong>events</strong> / <strong>search QUERY</strong> /
 <strong>more</strong></dt>
 <dd>
-List source events, search summary fields and identity without regard to
-case, or show the next 15 rows. Searches use literal substrings. Raw
-commands are omitted. More acts on the most recent events, activity or
-search list.
+List source events, search every field, or show the next 15 rows. See
+SEARCHING. More acts on the most recent events, activity or search list.
+</dd>
+<dt><strong>hunt <a href="#name">NAME</a></strong></dt>
+<dd>
+Without a name, list the ready-made searches. With one, run it.
+</dd>
+<dt><strong>around [5m]</strong></dt>
+<dd>
+Everything on the same machine close to the selected record.
+</dd>
+<dt><strong>indicators FILE</strong></dt>
+<dd>
+Look for your own addresses, names and hashes. See INDICATORS.
+</dd>
+<dt><strong>csv PATH</strong></dt>
+<dd>
+Save the last search or hunt for a spreadsheet.
 </dd>
 <dt><strong>stories</strong></dt>
 <dd>
@@ -352,6 +370,27 @@ sources Rootline does not read, or with parts it does not support, are
 skipped and counted. Sigma rules are written by others and have their
 own license.
 </dd>
+<dt><strong>--search QUERY</strong>, <strong>--hunt NAME</strong>,
+<strong>--hunts</strong></dt>
+<dd>
+Ask a question, run a ready-made search, or list those. --hunt all runs
+every one. Command lines are shown when the search asks for them.
+</dd>
+<dt><strong>--indicators FILE</strong></dt>
+<dd>
+Also report records that hold an entry from your list.
+</dd>
+<dt><strong>--from TIME</strong>, <strong>--to TIME</strong>,
+<strong>--zone=±HHMM</strong></dt>
+<dd>
+Limit leads and searches to a period in UTC. The zone is used for hour,
+day and date in searches and for the odd-hours hunt.
+</dd>
+<dt><strong>--csv NEWFILE</strong></dt>
+<dd>
+Write search or hunt results to a new file. Cells that a spreadsheet
+would run as a formula are made harmless.
+</dd>
 <dt><strong>--checks</strong></dt>
 <dd>
 List the built-in checks.
@@ -403,13 +442,178 @@ normalized records.
 Show usage, the version or the full guide.
 </dd>
 </dl>
+<h1 id="searching">SEARCHING</h1>
+<p>A search is a filter, and after | what to do with the result.</p>
+<pre><code>name=cmd.exe account:svc               both must match
+port&gt;1024 or ip=10.0.0.0/8             numbers and networks
+kind=Connection not dst=private        leaving something out
+cmd~&quot;enc\\w* &quot;                         a pattern
+after:2026-10-01T08:00 level=high      a time in UTC, records behind leads
+kind=Connection | rare name,dst        rarest pairs first
+kind=&quot;DNS query&quot; | distinct name by site
+name=powershell.exe | around 2m        what else happened then
+guid=... | tree                        parents and children</code></pre>
+<p>= is the whole value and may hold *. : is a part of it. ~ is a
+pattern. Capitals do not matter. A comma means either. A word alone
+looks in every field. Use quotes around spaces. A wrong field name is
+refused with a suggestion, so an empty answer means nothing matched.</p>
+<p><strong>Fields.</strong> name, parentname, folder, ext, cmd, path,
+kind, host, id, time, hour, day, date, src, dst, ip, port, file, reg,
+account, hash, domain, site, script, service, task, pipe, share, length,
+rule, level, story, log and every field name that is in the log
+itself.</p>
+<p><strong>Steps.</strong> count, rare, distinct X by Y, min N, max N,
+first N, last N, show, around, tree, per 1h, gaps 30m, sort. They run
+from left to right.</p>
+<p><strong>Ready-made searches</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Name</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>programs</td>
+<td>Programs that started least often</td>
+</tr>
+<tr>
+<td>pairs</td>
+<td>Rarest parent and child programs</td>
+</tr>
+<tr>
+<td>long-commands</td>
+<td>Longest command lines</td>
+</tr>
+<tr>
+<td>built-in-tools</td>
+<td>Tools that come with the system and are often misused</td>
+</tr>
+<tr>
+<td>remote-tools</td>
+<td>Remote control software</td>
+</tr>
+<tr>
+<td>downloads</td>
+<td>Commands that fetch something</td>
+</tr>
+<tr>
+<td>startup</td>
+<td>Everything that starts by itself</td>
+</tr>
+<tr>
+<td>logins</td>
+<td>Who logged in, from where and how</td>
+</tr>
+<tr>
+<td>failed-logins</td>
+<td>Failed logins by source</td>
+</tr>
+<tr>
+<td>outside</td>
+<td>Programs that talked to the internet</td>
+</tr>
+<tr>
+<td>ports</td>
+<td>Uncommon destination ports</td>
+</tr>
+<tr>
+<td>lookups</td>
+<td>Rarest sites looked up</td>
+</tr>
+<tr>
+<td>accounts</td>
+<td>Changes to accounts and groups</td>
+</tr>
+<tr>
+<td>borrowed-logins</td>
+<td>Other credentials used from a running session</td>
+</tr>
+<tr>
+<td>devices</td>
+<td>USB and other devices plugged in</td>
+</tr>
+<tr>
+<td>deleted</td>
+<td>Files removed, by program</td>
+</tr>
+<tr>
+<td>crashes</td>
+<td>Programs and services that crashed</td>
+</tr>
+<tr>
+<td>web-errors</td>
+<td>Addresses that caused most web errors</td>
+</tr>
+<tr>
+<td>web-pages</td>
+<td>Web pages requested least, that answered</td>
+</tr>
+<tr>
+<td>beacons</td>
+<td>Steady contact with the same place</td>
+</tr>
+<tr>
+<td>silence</td>
+<td>Longest stretches without records, per log</td>
+</tr>
+<tr>
+<td>clock</td>
+<td>Times that do not fit their order</td>
+</tr>
+<tr>
+<td>movement</td>
+<td>Logins from one machine to another, in order</td>
+</tr>
+<tr>
+<td>odd-hours</td>
+<td>Logins at night or at the weekend</td>
+</tr>
+<tr>
+<td>random-names</td>
+<td>Programs, services and tasks with random-looking names</td>
+</tr>
+<tr>
+<td>name-tunnels</td>
+<td>Sites with many long, different names under them</td>
+</tr>
+<tr>
+<td>new-programs</td>
+<td>Programs first seen in the last tenth of the log</td>
+</tr>
+</tbody>
+</table>
+<p>A hunt is a place to start reading and not a verdict. Most of what it
+lists is ordinary. beacons, silence and clock need enough records to say
+anything.</p>
+<h1 id="indicators">INDICATORS</h1>
+<pre><code>python3 rootline.py logs/ --indicators list.txt</code></pre>
+<p>One entry on a line, or the first column of a table. Addresses,
+networks such as 198.51.100.0/24, domains with everything under them,
+MD5, SHA-1 and SHA-256, and file names. Entries written as 203.0.113[.]7
+or hxxps://bad.example are understood. Lines it cannot read are counted.
+A match becomes lead RL70. Old lists match innocent machines, because
+addresses change hands.</p>
 <h1 id="windows-evidence">WINDOWS EVIDENCE</h1>
 <p>Copy the logs from C:into a private folder, or save them from Event
 Viewer. Rootline reads .evtx files itself, on any system.</p>
 <pre><code>python3 rootline.py logs/ --html review.html</code></pre>
-<p>Files above 24 MB are read with several processes. The whole case is
-held in memory: about 2.6 GB for an 800 MB Sysmon log with 749,000
-records.</p>
+<p><strong>Faster reading.</strong> Large logs are read about twice as
+fast with the optional part written in Rust. It has no dependencies and
+gives the same answers. With Rust installed, run</p>
+<pre><code>cd fast
+cargo build --release</code></pre>
+<p>Rootline uses it when it is there and falls back to Python when it is
+not. Set ROOTLINE_PYTHON=1 to leave it out. python3 fast/same.py FOLDER
+compares both readers on your own logs.</p>
+<p>Without it, files above 24 MB are read with several processes. The
+whole case is held in memory: about 2.6 GB for an 800 MB Sysmon log with
+749,000 records.</p>
 <p>The notes at the top name problems with the log itself. A checksum
 that does not match can mean editing, damage or a copy made while
 Windows was still writing. A jump in record numbers can mean removed
@@ -457,6 +661,11 @@ python3 rootline.py sessions.jsonl --auto --html sessions.html</code></pre>
 <p>For a known single-year classic syslog capture, supply its actual
 offset.</p>
 <pre><code>python3 rootline.py auth.log --year 2026 --offset=-0600 --console</code></pre>
+<p>The same files also give sudo commands, su, new and removed accounts,
+group changes, password changes and cron jobs. Web server logs from
+Apache, Nginx and IIS are read as web requests, and an IIS log needs its
+#Fields line. A web address is what the visitor sent. It shows an
+attempt and not that it worked.</p>
 <p>The parser recognizes sshd, sshd-session and sshd-auth password,
 publickey and common keyboard-interactive success/failure messages. A
 "message repeated N times" summary counts as N attempts at the time of
@@ -856,6 +1065,373 @@ never creates a parent edge.</p>
 <td>high</td>
 <td>T1505.001</td>
 <td>Database command feature switched on</td>
+</tr>
+<tr>
+<td>RL66</td>
+<td>medium</td>
+<td>T1027</td>
+<td>Command text made hard to read</td>
+</tr>
+<tr>
+<td>RL67</td>
+<td>medium</td>
+<td>T1564.003</td>
+<td>PowerShell with a hidden window and limits ignored</td>
+</tr>
+<tr>
+<td>RL68</td>
+<td>medium</td>
+<td>T1482</td>
+<td>Company directory searched from the command line</td>
+</tr>
+<tr>
+<td>RL69</td>
+<td>low</td>
+<td>T1219</td>
+<td>Remote control software ran</td>
+</tr>
+<tr>
+<td>RL70</td>
+<td>varies</td>
+<td></td>
+<td>Record matches your own indicator list</td>
+</tr>
+<tr>
+<td>RL71</td>
+<td>medium</td>
+<td>T1560.001</td>
+<td>Archive made with a password</td>
+</tr>
+<tr>
+<td>RL72</td>
+<td>medium</td>
+<td>T1567</td>
+<td>Files sent out with a transfer tool</td>
+</tr>
+<tr>
+<td>RL73</td>
+<td>medium</td>
+<td>T1572</td>
+<td>Tunnel or port forward opened</td>
+</tr>
+<tr>
+<td>RL74</td>
+<td>high</td>
+<td>T1070</td>
+<td>Traces removed from the disk</td>
+</tr>
+<tr>
+<td>RL75</td>
+<td>high</td>
+<td>T1486</td>
+<td>Many files rewritten with a new ending</td>
+</tr>
+<tr>
+<td>RL76</td>
+<td>high</td>
+<td>T1486</td>
+<td>Same instruction note left in many folders</td>
+</tr>
+<tr>
+<td>RL77</td>
+<td>high</td>
+<td>T1112</td>
+<td>Password protection weakened in the registry</td>
+</tr>
+<tr>
+<td>RL78</td>
+<td>high</td>
+<td>T1546.008</td>
+<td>Login screen helper replaced</td>
+</tr>
+<tr>
+<td>RL79</td>
+<td>medium</td>
+<td>T1546.015</td>
+<td>Program component redirected for one user</td>
+</tr>
+<tr>
+<td>RL80</td>
+<td>high</td>
+<td>T1564.004</td>
+<td>Program hidden behind another file</td>
+</tr>
+<tr>
+<td>RL81</td>
+<td>medium</td>
+<td>T1553.004</td>
+<td>Trusted root certificate added</td>
+</tr>
+<tr>
+<td>RL84</td>
+<td>high</td>
+<td>T1098</td>
+<td>Directory entry changed in a way that can take over an account</td>
+</tr>
+<tr>
+<td>RL85</td>
+<td>medium</td>
+<td>T1136.002</td>
+<td>Computer account created by a person</td>
+</tr>
+<tr>
+<td>RL86</td>
+<td>high</td>
+<td>T1134.005</td>
+<td>Hidden rights or recovery password changed on a domain
+controller</td>
+</tr>
+<tr>
+<td>RL87</td>
+<td>medium</td>
+<td>T1070.006</td>
+<td>Clock changed by more than five minutes</td>
+</tr>
+<tr>
+<td>RL88</td>
+<td>medium</td>
+<td>T1562.004</td>
+<td>Firewall opened for a program or port</td>
+</tr>
+<tr>
+<td>RL91</td>
+<td>medium</td>
+<td>T1562.010</td>
+<td>Old PowerShell version started</td>
+</tr>
+<tr>
+<td>RL92</td>
+<td>medium</td>
+<td>T1021.002</td>
+<td>Whole drive shared on the network</td>
+</tr>
+<tr>
+<td>RL93</td>
+<td>high</td>
+<td>T1555.003</td>
+<td>Saved browser passwords or cookies copied</td>
+</tr>
+<tr>
+<td>RL94</td>
+<td>medium</td>
+<td>T1218.011</td>
+<td>Library from a user folder started with a Windows tool</td>
+</tr>
+<tr>
+<td>RL95</td>
+<td>high</td>
+<td>T1204.004</td>
+<td>Command pasted into the Run box</td>
+</tr>
+<tr>
+<td>RL96</td>
+<td>high</td>
+<td>T1505.003</td>
+<td>Web server wrote a page that can run code</td>
+</tr>
+<tr>
+<td>RL97</td>
+<td>high</td>
+<td>T1068</td>
+<td>Driver known to have a serious weakness loaded</td>
+</tr>
+<tr>
+<td>RL98</td>
+<td>high</td>
+<td>T1562.001</td>
+<td>Security software found something and could not remove it</td>
+</tr>
+<tr>
+<td>RL99</td>
+<td>medium</td>
+<td>T1140</td>
+<td>Hidden file decoded with a Windows tool</td>
+</tr>
+<tr>
+<td>RL100</td>
+<td>high</td>
+<td>T1649</td>
+<td>Certificate requested in the name of somebody else</td>
+</tr>
+<tr>
+<td>RL101</td>
+<td>medium</td>
+<td>T1562.001</td>
+<td>Activity recorder stopped or its settings changed</td>
+</tr>
+<tr>
+<td>RL102</td>
+<td>medium</td>
+<td>T1204</td>
+<td>Windows refused to run a program</td>
+</tr>
+<tr>
+<td>RL103</td>
+<td>high</td>
+<td>T1003.003</td>
+<td>Copy of the directory database made</td>
+</tr>
+<tr>
+<td>RL104</td>
+<td>medium</td>
+<td>T1547.006</td>
+<td>Kernel module loaded by hand</td>
+</tr>
+<tr>
+<td>RL105</td>
+<td>medium</td>
+<td>T1548.001</td>
+<td>Program given the rights of its owner</td>
+</tr>
+<tr>
+<td>RL106</td>
+<td>high</td>
+<td>T1574.006</td>
+<td>Library forced into every program</td>
+</tr>
+<tr>
+<td>RL107</td>
+<td>medium</td>
+<td>T1070.006</td>
+<td>File date set back</td>
+</tr>
+<tr>
+<td>RL108</td>
+<td>medium</td>
+<td>T1222.002</td>
+<td>File locked against changes</td>
+</tr>
+<tr>
+<td>RL109</td>
+<td>high</td>
+<td>T1496</td>
+<td>Coin mining software</td>
+</tr>
+<tr>
+<td>RL110</td>
+<td>high</td>
+<td>T1611</td>
+<td>Container started with control over the host</td>
+</tr>
+<tr>
+<td>RL111</td>
+<td>high</td>
+<td>T1552.005</td>
+<td>Cloud access keys requested or read</td>
+</tr>
+<tr>
+<td>RL112</td>
+<td>high</td>
+<td>T1588.002</td>
+<td>Well-known security testing tool ran</td>
+</tr>
+<tr>
+<td>RL113</td>
+<td>medium</td>
+<td>T1053.003</td>
+<td>Scheduled job sent in from another command</td>
+</tr>
+<tr>
+<td>RL114</td>
+<td>high</td>
+<td>T1140</td>
+<td>Hidden text decoded and run</td>
+</tr>
+<tr>
+<td>RL115</td>
+<td>high</td>
+<td>T1053.003</td>
+<td>Scheduled job downloads or hides something</td>
+</tr>
+<tr>
+<td>RL116</td>
+<td>low</td>
+<td>T1190</td>
+<td>Web request that probes for a weakness</td>
+</tr>
+<tr>
+<td>RL117</td>
+<td>medium</td>
+<td>T1190</td>
+<td>Web request that probes for a weakness got a normal answer</td>
+</tr>
+<tr>
+<td>RL118</td>
+<td>medium</td>
+<td>T1548.003</td>
+<td>Administrator rights asked for and refused</td>
+</tr>
+<tr>
+<td>RL119</td>
+<td>high</td>
+<td>T1505.003</td>
+<td>Web page asked to run a system command</td>
+</tr>
+<tr>
+<td>RL120</td>
+<td>high</td>
+<td>T1021</td>
+<td>One account logged in to many machines in a short time</td>
+</tr>
+<tr>
+<td>RL121</td>
+<td>medium</td>
+<td>T1071</td>
+<td>Command tool or user-folder program calls out on a clock</td>
+</tr>
+<tr>
+<td>RL122</td>
+<td>high</td>
+<td>T1558.003</td>
+<td>One account asked for many service tickets</td>
+</tr>
+<tr>
+<td>RL123</td>
+<td>high</td>
+<td>T1136</td>
+<td>Account created and deleted again within a day</td>
+</tr>
+<tr>
+<td>RL124</td>
+<td>medium</td>
+<td>T1595</td>
+<td>One address asked for many pages that do not exist</td>
+</tr>
+<tr>
+<td>RL125</td>
+<td>medium</td>
+<td>T1110</td>
+<td>Several accounts locked out in a short time</td>
+</tr>
+<tr>
+<td>RL126</td>
+<td>medium</td>
+<td>T1018</td>
+<td>One program contacted many machines in the network</td>
+</tr>
+<tr>
+<td>RL127</td>
+<td>medium</td>
+<td>T1021.003</td>
+<td>Script tool talked to the management ports of another machine</td>
+</tr>
+<tr>
+<td>RL128</td>
+<td>medium</td>
+<td>T1055.012</td>
+<td>Windows tool started a system program it has no use for</td>
+</tr>
+<tr>
+<td>RL129</td>
+<td>low</td>
+<td>T1552.001</td>
+<td>Password written in a command</td>
+</tr>
+<tr>
+<td>RL130</td>
+<td>low</td>
+<td>T1564.001</td>
+<td>Program file hidden</td>
 </tr>
 </tbody>
 </table>
