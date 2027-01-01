@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Read-only investigation console. Deliberately has no shell escape."""
 import cmd, json, re
 from pathlib import Path

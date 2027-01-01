@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Windows event log (.evtx) reader in plain Python. Works on any system, read-only.
 
 Damaged records are counted and skipped. Offsets and sizes in the file are never trusted.

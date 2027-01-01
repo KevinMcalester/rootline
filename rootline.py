@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Rootline • endpoint evidence review."""
 from investigate import analyze, report_html, save
 import evidence, native

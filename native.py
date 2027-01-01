@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Read-only native sources. A snapshot is current state, never historical audit data."""
 import hashlib, ipaddress, json, os, re, socket, sys
 from collections import defaultdict, deque

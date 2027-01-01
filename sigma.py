@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Run detection rules in the open Sigma format next to the built-in checks.
 
 Needs the python3-yaml package. Rules that use a part of Sigma Rootline does not know are

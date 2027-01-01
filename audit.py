@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Linux audit log (audit.log, ausearch --raw) reader."""
 import ipaddress, posixpath, re
 from native import auth, stamp

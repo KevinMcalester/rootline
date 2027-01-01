@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Turn native records into one event shape shared by tracing, checks and reports."""
 import hashlib, os, re, uuid
 from datetime import datetime, timezone

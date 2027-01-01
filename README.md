@@ -75,3 +75,11 @@ and host names. Keep them private.
 * [RESEARCH.md](RESEARCH.md): design notes, tests, speed and known errors
 * `debian/`: files to build a package for Kali or Debian
 * Tests: `python3 -m unittest`
+
+## License
+
+Copyright (C) 2026 KevinMcalester
+
+[AGPL-3.0-or-later](LICENSE). You may use, change and share it, also at work. If
+you pass on a changed version, or let others use one over a network, you have to
+share its source under the same license. There is no warranty.

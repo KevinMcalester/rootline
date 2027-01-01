@@ -1,3 +1,5 @@
+# Copyright (C) 2026 KevinMcalester
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Built-in checks. Each one says why it fired and what to look at next. None is a verdict."""
 import re
 from collections import defaultdict
